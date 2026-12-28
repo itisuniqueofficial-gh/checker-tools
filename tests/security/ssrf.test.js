@@ -72,7 +72,11 @@ test('response bodies are cancelled, not read', async () => {
 });
 
 test('timeouts and TLS errors are classified', async () => {
-  const t = await traceHttp('http://good.test/', { resolver: pub, timeoutMs: 20, fetchFn: (u, init) => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(init.signal.reason))) });
+  const t = await traceHttp('http://good.test/', { resolver: pub, timeoutMs: 20, fetchFn: (u, init) => new Promise((_, rej) => {
+    // AbortSignal.timeout() timers are unref'd, so keep the event loop alive until the abort fires.
+    const keepAlive = setTimeout(() => {}, 5000);
+    init.signal.addEventListener('abort', () => { clearTimeout(keepAlive); rej(init.signal.reason); });
+  }) });
   assert.equal(t.error.category, 'TIMEOUT');
   const tls = await traceHttp('https://good.test/', { resolver: pub, fetchFn: async () => { throw new TypeError('fetch failed', { cause: { code: 'CERT_HAS_EXPIRED' } }); } });
   assert.equal(tls.error.category, 'TLS');
