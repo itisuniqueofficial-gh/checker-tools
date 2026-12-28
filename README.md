@@ -139,6 +139,7 @@ Report vulnerabilities privately through GitHub Security Advisories on this repo
 - **Propagation** compares public resolvers queried from Cloudflare's network. It is not a geographic measurement and shows no resolver locations.
 - **IP lookup** has no geolocation database. Country is the registration country; city/region exist only for your own connection.
 - **HTTP tools** see what the target returns to an automated client from Cloudflare. Some sites block or vary responses.
+- **Cloudflare Web Analytics:** if the owner's account auto-injects the analytics beacon, the site's strict CSP blocks it and browsers log a console error. This lowers Lighthouse Best Practices (92 measured) but is intentional. Removing it requires disabling auto-injection in Cloudflare or allowing the beacon in the CSP (and updating the privacy page).
 - **Rate limiting** in code is per isolate. Use a WAF rule for hard limits.
 - Live integration tests depend on third-party services and can fail when they are down or slow.
 

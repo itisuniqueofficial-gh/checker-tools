@@ -304,7 +304,7 @@ export function renderPrivacy(siteUrl) {
   <section class="prose" aria-labelledby="stores-h">
     <h2 id="stores-h">What this site stores</h2>
     <ul>
-      <li>There is no database, no user accounts, no cookies set by this site and no analytics or advertising scripts.</li>
+      <li>There is no database, no user accounts, no cookies set by this site and no analytics or advertising scripts in the site's own code. If Web Analytics is enabled on the hosting account, Cloudflare may try to inject its beacon script; this site's Content Security Policy only allows its own scripts, so a browser blocks it and may log a console message.</li>
       <li>Rate limiting keeps a short-lived counter per client address in memory of the serving instance only.</li>
       <li>After a successful check, the page puts your input in its own address (for example <code>?name=example.com</code>) so you can share or reload the result. That address is visible in your browser history.</li>
     </ul>

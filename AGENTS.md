@@ -62,7 +62,7 @@ ES modules, no TypeScript or transpilation, Node >= 20 tooling, 2-space indent, 
 - RDAP and TLS never downgrade to insecure transport. TLS inspection reads certificates only and sends no application data.
 - Rate limiting in code is per isolate and best effort; hard limits need a Cloudflare WAF rate-limiting rule.
 - CSP forbids inline script and style. The only inline script is the one-line `js` class setter, allowed by a build-time SHA-256 hash. Do not add inline script or style.
-- No secrets, tokens or bindings are used. Do not add any to client code, `llms.txt`, docs or logs.
+- If Cloudflare Web Analytics auto-injection is enabled on the zone, its beacon is deliberately blocked by the CSP (it shows as one console error in Lighthouse). Do not loosen the CSP to hide it; enabling analytics is an owner decision that also requires updating `/privacy/`, `llms.txt` text and this file. No secrets, tokens or bindings are used. Do not add any to client code, `llms.txt`, docs or logs.
 
 ## 6. UI/UX and design system
 
