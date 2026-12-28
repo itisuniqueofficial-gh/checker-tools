@@ -6,7 +6,8 @@ import { ROUTES, TOOL_CASES } from './helpers.js';
 const REMOTE = Boolean(process.env.PW_BASE_URL);
 // Against a live Cloudflare-served site, Cloudflare injects scripts of its own (bot detection with a per-request body,
 // analytics). Violations caused by those are not the site's; everything else must be zero.
-const CLOUDFLARE_INJECTED = [/cloudflareinsights/, /challenge-platform/];
+// Matched against the blocked URI plus the first characters of the script, so only Cloudflare's own scripts are ignored.
+const CLOUDFLARE_INJECTED = [/cloudflareinsights/, /challenge-platform/, /__CF\$cv/, /function c\(\)\{var b=a\.contentDocument/];
 
 /**
  * A real second web server on loopback acting as the attacker's site. Its origin differs from the site's (different
@@ -24,7 +25,7 @@ const recordViolations = (page) => page.addInitScript(() => {
   window.__violations = [];
   document.addEventListener('securitypolicyviolation', (e) => window.__violations.push({ directive: e.effectiveDirective, blocked: e.blockedURI, sample: (e.sample || '').slice(0, 60), disposition: e.disposition }));
 });
-const violations = async (page) => (await page.evaluate(() => window.__violations || [])).filter((v) => !(REMOTE && (CLOUDFLARE_INJECTED.some((re) => re.test(v.blocked)) || (v.directive.startsWith('script-src') && (v.blocked === 'inline' || v.blocked === '')))));
+const violations = async (page) => (await page.evaluate(() => window.__violations || [])).filter((v) => !(REMOTE && CLOUDFLARE_INJECTED.some((re) => re.test(`${v.blocked} ${v.sample}`))));
 
 test.describe('the legitimate application never violates its own policy', () => {
   test.use({ viewport: { width: 1280, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
