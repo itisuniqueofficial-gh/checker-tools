@@ -142,9 +142,11 @@ ${scripts}
 const navScript = () => `<script type="module" src="${assets.base}/js/components/navigation.js"></script>`;
 
 /** Table with data-label attributes so it can stack into labelled rows on small screens. */
-function table(headers, rows, { mono = [] } = {}) {
+/** `nowrap` lists short columns (names, codes, numbers) that must not break mid-word inside a narrow table. */
+function table(headers, rows, { mono = [], nowrap = [] } = {}) {
   const head = `<tr>${headers.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr>`;
-  const body = rows.map((r) => `<tr>${r.map((c, i) => `<td data-label="${esc(headers[i])}"${mono.includes(i) ? ' class="cell-code"' : ''}>${c}</td>`).join('')}</tr>`).join('');
+  const cls = (i) => [mono.includes(i) ? 'cell-code' : '', nowrap.includes(i) ? 'cell-nowrap' : ''].filter(Boolean).join(' ');
+  const body = rows.map((r) => `<tr>${r.map((c, i) => `<td data-label="${esc(headers[i])}"${cls(i) ? ` class="${cls(i)}"` : ''}>${c}</td>`).join('')}</tr>`).join('');
   return `<div class="table-wrap"><table class="data-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -364,7 +366,7 @@ const codeExample = (text, label) => `<div class="code-example"><pre class="code
 
 function endpointDoc(a) {
   const tool = toolById(a.tool);
-  const params = table(['Parameter', 'Required', 'Description', 'Values'], a.params.map((p) => [`<code>${esc(p.name)}</code>`, p.required ? 'Yes' : 'No', esc(p.description), p.enum ? `${p.enum.map((v) => `<code>${esc(v)}</code>`).join(', ')}${p.default ? `<br>Default: <code>${esc(p.default)}</code>` : ''}` : (p.example ? `Example: <code>${esc(p.example)}</code>` : '')]));
+  const params = table(['Parameter', 'Required', 'Description', 'Values'], a.params.map((p) => [`<code>${esc(p.name)}</code>`, p.required ? 'Yes' : 'No', esc(p.description), p.enum ? `${p.enum.map((v) => `<code>${esc(v)}</code>`).join(', ')}${p.default ? `<br>Default: <code>${esc(p.default)}</code>` : ''}` : (p.example ? `Example: <code>${esc(p.example)}</code>` : '')]), { nowrap: [0, 1] });
   return `<article class="content-box doc-entry" aria-labelledby="${a.id}-h" id="${a.id}">
     <h3 id="${a.id}-h"><code>GET ${esc(a.path)}</code></h3>
     <p>${esc(a.summary)}. ${esc(a.description)} Used by the <a href="${toolUrl(tool)}">${esc(tool.title)}</a>.</p>
@@ -379,8 +381,8 @@ export function renderDocs(siteUrl) {
   const path = '/docs/';
   const crumbItems = [{ name: 'Home', href: '/' }, { name: 'API documentation', href: path }];
   const desc = 'Reference for the Checker Tools HTTP API: endpoints, parameters, response format, error codes, supported DNS record types, data sources and limits.';
-  const errors = table(['Code', 'HTTP status', 'Meaning'], Object.entries(ERROR_CODES).map(([c, [s, m]]) => [`<code>${c}</code>`, String(s), esc(m)]));
-  const providers = table(['Value', 'Resolver', 'Endpoint'], Object.entries(DOH_PROVIDERS).map(([k, p]) => [`<code>${k}</code>`, esc(p.label), `<code>${esc(p.url)}</code>`]));
+  const errors = table(['Code', 'HTTP status', 'Meaning'], Object.entries(ERROR_CODES).map(([c, [s, m]]) => [`<code>${c}</code>`, String(s), esc(m)]), { nowrap: [0, 1] });
+  const providers = table(['Value', 'Resolver', 'Endpoint'], Object.entries(DOH_PROVIDERS).map(([k, p]) => [`<code>${k}</code>`, esc(p.label), `<code>${esc(p.url)}</code>`]), { nowrap: [0] });
   const toc = [['overview-h', 'Overview'], ['endpoints-h', 'Endpoints'], ['checks', 'Checker endpoints'], ['errors-h', 'Error codes'], ['types-h', 'DNS record types'], ['limits-h', 'Data sources and limits']];
   const body = `${nav(null, 'docs')}
 <main id="main" class="site-container page-layout" tabindex="-1">
@@ -413,7 +415,7 @@ export function renderDocs(siteUrl) {
   <section class="content-box prose" aria-labelledby="checks-h" id="checks">
     <h2 id="checks-h">Checker endpoints</h2>
     <p>Every other server-side tool uses one route, <code>GET /api/check/{id}</code>, and returns the shared report format: <code>status</code> (<code>pass</code>, <code>warn</code>, <code>fail</code> or <code>info</code>), <code>headline</code>, <code>findings</code> (severity, evidence, remediation), <code>sections</code>, <code>providers</code>, <code>unavailable</code> and <code>checkedAt</code>. Parameters are listed per tool below and in the <a href="/openapi.json">OpenAPI specification</a>. Developer tools run in the browser and have no endpoint.</p>
-    ${table(['Tool', 'Endpoint', 'Parameters', 'Per minute'], API_CHECKS.map((a) => [`<a href="${toolUrl(toolById(a.tool))}">${esc(toolById(a.tool).title)}</a>`, `<code>${esc(a.path)}</code>`, a.params.map((p) => `<code>${esc(p.name)}${p.required ? '*' : ''}</code>`).join(', '), String(a.limit)]))}
+    ${table(['Tool', 'Endpoint', 'Parameters', 'Per minute'], API_CHECKS.map((a) => [`<a href="${toolUrl(toolById(a.tool))}">${esc(toolById(a.tool).title)}</a>`, `<code>${esc(a.path)}</code>`, a.params.map((p) => `<code>${esc(p.name)}${p.required ? '*' : ''}</code>`).join(', '), String(a.limit)]), { nowrap: [3] })}
     <p>Parameters marked with * are required. Example:</p>
     ${codeExample('/api/check/redirect-checker?url=http://github.com', 'checker endpoint example')}
   </section>

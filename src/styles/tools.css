@@ -21,6 +21,11 @@
   gap: var(--space-2);
 }
 
+/* on phones the copy/export buttons share rows evenly instead of stacking at their own widths */
+.result-tools .btn {
+  flex: 1 1 auto;
+}
+
 /* result panel: a box with a title bar */
 .result-block {
   min-width: 0;
@@ -173,12 +178,16 @@
   background: none;
 }
 
-/* a code example with its copy button (API docs) */
+/* a code example with its copy button (API docs): button below on phones, beside it from 40rem */
 .code-example {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
   gap: var(--space-2);
+}
+
+.code-example > pre {
+  justify-self: stretch;
 }
 
 /* search and social previews */

@@ -80,6 +80,11 @@ a {
   transition: color var(--duration-fast);
 }
 
+/* a link that is a heading keeps the heading's weight */
+:is(h1, h2, h3, h4) a {
+  font-weight: inherit;
+}
+
 a:hover {
   color: var(--color-accent-hover);
   text-decoration: underline;

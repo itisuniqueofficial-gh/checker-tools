@@ -277,8 +277,10 @@
   font-weight: var(--font-weight-medium);
 }
 
-/* category cards: fewer, wider cards (6 categories lay out as 3 + 3, or 2 + 2 + 2 on tablets) */
-.tool-grid-wide {
+/* category cards and lists of five or six (related tools): wider cards, so rows come out as 3 + 3 or 3 + 2
+   instead of leaving a single orphan card on a row of four */
+.tool-grid-wide,
+.tool-grid:has(> li:nth-child(5)):not(:has(> li:nth-child(7))) {
   --card-min: 20rem;
 }
 

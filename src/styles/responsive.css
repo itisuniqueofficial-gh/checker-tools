@@ -8,6 +8,11 @@
     display: inline-flex;
   }
 
+  .code-example {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
   /* the header links carry their own 12px padding: trim the box padding so the last link's text lines up with the
      page content edge, as the logo does on the left (16px - 12px) */
   .header-bar {
@@ -53,7 +58,8 @@
     flex: 1 1 100%;
   }
 
-  .actions .btn {
+  .actions .btn,
+  .result-tools .btn {
     flex: 0 0 auto;
   }
 
