@@ -8,6 +8,12 @@
     display: inline-flex;
   }
 
+  /* the header links carry their own 12px padding: trim the box padding so the last link's text lines up with the
+     page content edge, as the logo does on the left (16px - 12px) */
+  .header-bar {
+    padding-inline-end: var(--space-1);
+  }
+
   .footer-bottom {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-4);
@@ -19,6 +25,11 @@
   :root {
     --gutter: var(--space-6);
     --box-padding: var(--space-6);
+  }
+
+  /* 24px box padding - 12px link padding */
+  .header-bar {
+    padding-inline-end: var(--space-3);
   }
 
   .tool-form {

@@ -280,7 +280,7 @@ export function renderHub(category, siteUrl) {
   <section class="content-box prose" aria-labelledby="intro-h"><h2 id="intro-h">About these tools</h2><p>${esc(category.intro)}</p></section>
   <section class="content-box" aria-labelledby="others-h">
     <h2 id="others-h" class="section-title">Other tool categories</h2>
-    <ul class="tool-grid">${others}</ul>
+    <ul class="tool-grid tool-grid-wide">${others}</ul>
     <p class="section-footer">Looking for something specific? <a href="/tools/">Search all ${TOOLS.length} tools</a>.</p>
   </section>
 </main>
@@ -327,7 +327,7 @@ export function renderHome(siteUrl) {
   </section>`).join('\n  ');
   const categories = `<section class="content-box" aria-labelledby="categories-h">
     <h2 id="categories-h" class="section-title">Browse by category</h2>
-    <ul class="tool-grid">${ACTIVE_CATEGORIES.map(categoryCard).join('')}</ul>
+    <ul class="tool-grid tool-grid-wide">${ACTIVE_CATEGORIES.map(categoryCard).join('')}</ul>
   </section>`;
   const desc = `${SITE.description} Every result comes from a live query.`;
   const body = `${nav(null)}
@@ -406,7 +406,7 @@ export function renderDocs(siteUrl) {
   </section>
   <section class="content-box" aria-labelledby="endpoints-h">
     <h2 id="endpoints-h" class="section-title">Endpoints</h2>
-    <div class="content-grid">
+    <div class="doc-list">
     ${API_LEGACY.map(endpointDoc).join('\n    ')}
     </div>
   </section>

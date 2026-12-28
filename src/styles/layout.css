@@ -55,7 +55,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
   gap: var(--space-4);
-  align-items: start;
 }
 
 .content-grid > .span-full {
@@ -99,6 +98,10 @@
 }
 
 /* footer-bottom text is body colour so its inline links (accent) stay >= 3:1 against it */
+.footer-bottom p {
+  margin: 0;
+}
+
 .footer-bottom {
   display: grid;
   gap: var(--space-2);

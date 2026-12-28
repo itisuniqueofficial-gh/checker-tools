@@ -237,7 +237,7 @@
 .tool-card a {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-content: start;
+  grid-template-rows: auto 1fr auto;
   gap: var(--space-1) var(--space-3);
   height: 100%;
   padding: var(--space-4);
@@ -266,13 +266,20 @@
 }
 
 .tool-card p {
+  margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 
 .tool-card .card-meta {
+  padding-block-start: var(--space-2);
   color: var(--color-secondary);
   font-weight: var(--font-weight-medium);
+}
+
+/* category cards: fewer, wider cards (6 categories lay out as 3 + 3, or 2 + 2 + 2 on tablets) */
+.tool-grid-wide {
+  --card-min: 20rem;
 }
 
 /* Toasts */

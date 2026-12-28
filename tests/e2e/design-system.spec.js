@@ -13,7 +13,7 @@ test.describe('shared CSS architecture', () => {
       const info = await page.evaluate(() => ({
         sheets: [...document.styleSheets].map((s) => s.href),
         inlineStyles: document.querySelectorAll('[style], style').length,
-        tokens: ['--color-accent', '--color-text', '--color-border', '--space-4', '--space-12', '--radius', '--font-body', '--font-size-base', '--z-header', '--gutter', '--measure', '--focus-width'].filter((t) => !getComputedStyle(document.documentElement).getPropertyValue(t).trim()),
+        tokens: ['--color-accent', '--color-bg', '--color-surface', '--color-text', '--color-border', '--space-4', '--space-8', '--radius-box', '--radius-control', '--font-body', '--font-size-base', '--z-header', '--gutter', '--container-max', '--box-padding', '--duration-fast', '--focus-width'].filter((t) => !getComputedStyle(document.documentElement).getPropertyValue(t).trim()),
         importRules: [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => r.type === CSSRule.IMPORT_RULE).length,
       }));
       expect(info.sheets, route).toHaveLength(1);

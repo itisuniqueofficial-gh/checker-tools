@@ -216,3 +216,8 @@
 .doc-entry > * + * {
   margin-block-start: var(--space-3);
 }
+
+.doc-list {
+  display: grid;
+  gap: var(--space-4);
+}

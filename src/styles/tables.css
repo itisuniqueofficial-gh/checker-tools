@@ -45,25 +45,22 @@
   border-block-end: 0;
 }
 
+/* the label sits above the value, so a value that mixes text, code and badges stays one inline flow */
 .data-table td {
-  display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr);
-  gap: var(--space-2);
+  display: block;
   padding: var(--space-1) 0;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
 
 .data-table td::before {
+  display: block;
   color: var(--color-text-muted);
   font-family: var(--font-body);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
+  white-space: normal;
   content: attr(data-label);
-}
-
-.data-table .badge {
-  justify-self: start;
 }
 
 .cell-code {
