@@ -1,11 +1,23 @@
 import { h } from '../core/dom.js';
 
+/** Speak a short message through the page's polite live region. */
+export function announce(message) {
+  const region = document.getElementById('announcer');
+  if (!region) return;
+  region.textContent = '';
+  // Re-set on the next frame so repeated identical messages are announced again.
+  requestAnimationFrame(() => { region.textContent = message; });
+}
+
+/** Visual toast (hidden from assistive tech) plus a live-region announcement. */
 export function notify(message, kind = 'info', ms = 3500) {
   const region = document.getElementById('toasts');
-  if (!region) return;
-  const toast = h('div', { class: `toast ${kind === 'error' ? 'error' : ''}` }, message);
-  region.append(toast);
-  setTimeout(() => toast.remove(), ms);
+  if (region) {
+    const toast = h('div', { class: `toast ${kind === 'error' ? 'error' : ''}` }, message);
+    region.append(toast);
+    setTimeout(() => toast.remove(), ms);
+  }
+  announce(message);
 }
 
 export async function copyText(text, label = 'Copied to clipboard') {

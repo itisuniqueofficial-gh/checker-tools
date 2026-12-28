@@ -23,15 +23,22 @@
     "test:security": "node --test \"tests/security/**/*.test.js\"",
     "test:integration": "node --test --test-concurrency=1 \"tests/integration/**/*.test.js\"",
     "audit": "npm audit --audit-level=high",
-    "verify": "npm run check:syntax && npm run lint && npm run test:unit && npm run test:security && npm run build && npm run check:pages"
-  },
-  "dependencies": {
-    "@fortawesome/fontawesome-free": "^7.3.1"
+    "verify": "npm run check:syntax && npm run lint && npm run test:unit && npm run test:security && npm run build && npm run check:pages && npm run check:html && npm run check:css && npm run check:seo",
+    "check:html": "html-validate \"public/**/*.html\"",
+    "check:css": "stylelint \"public/assets/css/*.css\"",
+    "check:seo": "node scripts/check-seo.js",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.0",
+    "@fortawesome/fontawesome-free": "^7.3.1",
+    "@playwright/test": "^1.66.1",
     "eslint": "^10.17.0",
     "globals": "^17.0.0",
+    "html-validate": "^11.30.0",
+    "stylelint": "^18.3.0",
+    "stylelint-config-recommended": "^19.1.0",
     "wrangler": "^4.177.0"
   },
   "allowScripts": {

@@ -1,5 +1,6 @@
 import { connect } from 'cloudflare:sockets';
 import { createEndpoint } from '../../src/core/response.js';
+import { endpointOptions } from '../../src/core/api-spec.js';
 import { AppError } from '../../src/core/error-handler.js';
 import { normalizeHostname } from '../../src/core/validators.js';
 import { inspectCertificate } from '../../src/services/tls-service.js';
@@ -12,4 +13,4 @@ export const onRequest = createEndpoint(async ({ params, url }) => {
   const port = Number(params.get('port') || 443);
   if (!Number.isInteger(port)) throw new AppError('INVALID_INPUT', 'Port must be a number.', 400);
   return inspectCertificate({ host: v.value, port, connect });
-}, { name: 'ssl', cacheSeconds: 30, limit: 10 });
+}, endpointOptions('ssl'));

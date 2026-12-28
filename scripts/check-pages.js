@@ -1,6 +1,7 @@
 // Cloudflare Pages compatibility checks on the repository and the build output.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 
 const problems = [];
 const fail = (m) => problems.push(m);
@@ -13,7 +14,7 @@ const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 if (!pkg.scripts?.build) fail('package.json needs a build script');
 
 // 2. Build output exists and is complete
-for (const f of ['index.html', '404.html', 'sitemap.xml', 'robots.txt', '_headers', '_routes.json', 'favicon.svg', 'assets/css/site.css', 'assets/vendor/fontawesome/css/fontawesome.min.css']) {
+for (const f of ['index.html', '404.html', 'docs/index.html', 'privacy/index.html', 'sitemap.xml', 'robots.txt', 'llms.txt', 'openapi.json', '_headers', '_routes.json', 'favicon.svg', 'og-image.png', 'assets/css/site.css']) {
   if (!existsSync(join('public', f))) fail(`public/${f} missing (run npm run build)`);
 }
 const routes = JSON.parse(readFileSync('public/_routes.json', 'utf8'));
@@ -38,6 +39,7 @@ for (const f of walk('src')) {
   if (NODE_IMPORT.test(readFileSync(f, 'utf8'))) fail(`${f} imports a Node built-in (src/ runs in Workers and browsers)`);
 }
 
+const headers = existsSync('public/_headers') ? readFileSync('public/_headers', 'utf8') : '';
 // 4. HTML: internal links resolve, no inline script/style/handlers (CSP)
 const htmlFiles = [];
 (function collect(dir) {
@@ -55,7 +57,13 @@ const resolves = (href) => {
 for (const f of htmlFiles) {
   const html = readFileSync(f, 'utf8');
   for (const m of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) if (!resolves(m[1])) fail(`${f}: broken internal reference ${m[1]}`);
-  if (/<script(?![^>]*(src=|type="application\/ld\+json"))/.test(html)) fail(`${f}: inline script violates CSP`);
+  for (const m of html.matchAll(/href="([^"]+)"/g)) if (/^javascript:/i.test(m[1])) fail(`${f}: javascript: URL`);
+  // The only allowed inline script is the one-line `js` class setter, whose hash is in the CSP.
+  const inline = [...html.matchAll(/<script(?![^>]*(?:src=|type="application\/ld\+json"))[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  for (const body of inline) {
+    const hash = `sha256-${createHash('sha256').update(body).digest('base64')}`;
+    if (!headers.includes(`'${hash}'`)) fail(`${f}: inline script is not covered by the CSP hash`);
+  }
   if (/<style[\s>]/.test(html) || /\sstyle="/.test(html)) fail(`${f}: inline style violates CSP`);
   if (/\son[a-z]+="/.test(html)) fail(`${f}: inline event handler violates CSP`);
   for (const [tag, re] of [['title', /<title>[^<]+<\/title>/], ['description', /<meta name="description" content="[^"]+"/], ['canonical', /<link rel="canonical" href="https?:\/\/[^"]+"/], ['og:title', /property="og:title"/], ['h1', /<h1[ >]/]]) {

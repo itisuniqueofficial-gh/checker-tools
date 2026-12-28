@@ -21,7 +21,9 @@ export default [
   // Workers runtime (Pages Functions and shared services) and Web-standard globals
   { files: ['functions/**', 'src/services/**', 'src/core/**'], languageOptions: { globals: { ...globals.serviceworker, ...globals.browser } } },
   // Build + tests run in Node
-  { files: ['scripts/**', 'tests/**', 'eslint.config.js'], languageOptions: { globals: { ...globals.node, fetch: 'readonly', Response: 'readonly', Request: 'readonly', AbortSignal: 'readonly' } } },
+  { files: ['scripts/**', 'tests/**', 'eslint.config.js', 'playwright.config.js'], languageOptions: { globals: { ...globals.node, fetch: 'readonly', Response: 'readonly', Request: 'readonly', AbortSignal: 'readonly' } } },
+  // e2e tests pass callbacks to page.evaluate(), which run in the browser
+  { files: ['tests/e2e/**'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   // Pages Functions must stay free of Node built-ins.
   {
     files: ['functions/**', 'src/**'],

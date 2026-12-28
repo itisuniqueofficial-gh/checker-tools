@@ -1,5 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /api/
-
-Sitemap: https://checker.itisuniqueofficial.com/sitemap.xml

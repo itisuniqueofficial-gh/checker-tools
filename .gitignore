@@ -13,4 +13,11 @@ public/*/index.html
 public/assets/js/
 public/assets/vendor/
 public/404.html
+public/robots.txt
+public/llms.txt
+public/openapi.json
+public/docs/
+public/privacy/
 .kiro/
+test-results/
+playwright-report/

@@ -4,7 +4,7 @@ import { DNS_TYPE_LIST, PROPAGATION_TYPES } from './constants.js';
 
 export const TOOLS = [
   {
-    id: 'dns', path: 'dns-checker', icon: 'fa-server', title: 'DNS Checker',
+    id: 'dns', path: 'dns-checker', short: 'DNS', category: 'dns', icon: 'fa-server', title: 'DNS Checker',
     summary: 'Query A, AAAA, MX, TXT, CAA, DNSKEY and other record types over DNS-over-HTTPS.',
     description: 'Look up real DNS records for any domain over DNS-over-HTTPS. Choose record types and resolver, and see TTL and response status.',
     fields: [
@@ -14,13 +14,13 @@ export const TOOLS = [
     ],
   },
   {
-    id: 'rdap', path: 'whois-rdap-lookup', icon: 'fa-id-card', title: 'WHOIS / RDAP Lookup',
+    id: 'rdap', path: 'whois-rdap-lookup', short: 'WHOIS / RDAP', category: 'domain', icon: 'fa-id-card', title: 'WHOIS / RDAP Lookup',
     summary: 'Registry data from the authoritative RDAP server for the domain\'s TLD.',
     description: 'Look up domain registration data using RDAP. The server is discovered from the IANA bootstrap registry, so each TLD uses its own registry.',
     fields: [{ name: 'name', label: 'Domain name', type: 'text', placeholder: 'example.com', required: true }],
   },
   {
-    id: 'records', path: 'dns-records-checker', icon: 'fa-list', title: 'DNS Records Checker',
+    id: 'records', path: 'dns-records-checker', short: 'DNS Records', category: 'dns', icon: 'fa-list', title: 'DNS Records Checker',
     summary: 'Inspect every record for a hostname, or a single type, in one table.',
     description: 'Inspect all common DNS records for a hostname in one table, with type, value, TTL and priority, or filter to a single record type.',
     fields: [
@@ -30,7 +30,7 @@ export const TOOLS = [
     ],
   },
   {
-    id: 'headers', path: 'http-headers-checker', icon: 'fa-code', title: 'HTTP Headers Checker',
+    id: 'headers', path: 'http-headers-checker', short: 'HTTP Headers', category: 'http', icon: 'fa-code', title: 'HTTP Headers Checker',
     summary: 'Fetch the real response headers of a URL, grouped into cache, security and CORS.',
     description: 'Inspect the response headers a server returns for a URL, including cache, security and CORS headers and the redirect chain.',
     fields: [
@@ -39,13 +39,13 @@ export const TOOLS = [
     ],
   },
   {
-    id: 'status', path: 'http-status-checker', icon: 'fa-signal', title: 'HTTP Status Checker',
+    id: 'status', path: 'http-status-checker', short: 'HTTP Status', category: 'http', icon: 'fa-signal', title: 'HTTP Status Checker',
     summary: 'Check availability, status code, response time and the full redirect chain.',
     description: 'Check whether a URL is reachable and see its HTTP status, response time, final URL and redirect chain. Failures are classified.',
     fields: [{ name: 'url', label: 'URL', type: 'url', placeholder: 'https://example.com', required: true }],
   },
   {
-    id: 'ssl', path: 'ssl-certificate-checker', icon: 'fa-lock', title: 'SSL Certificate Checker',
+    id: 'ssl', path: 'ssl-certificate-checker', short: 'SSL Certificate', category: 'security', icon: 'fa-lock', title: 'SSL Certificate Checker',
     summary: 'Read the certificate chain a server presents during a TLS 1.2 handshake.',
     description: 'Inspect the certificate a server presents over TLS: subject, issuer, validity, hostname match and chain. Uses a real TLS 1.2 handshake.',
     fields: [
@@ -54,7 +54,7 @@ export const TOOLS = [
     ],
   },
   {
-    id: 'nameservers', path: 'nameserver-checker', icon: 'fa-network-wired', title: 'Nameserver Checker',
+    id: 'nameservers', path: 'nameserver-checker', short: 'Nameservers', category: 'dns', icon: 'fa-network-wired', title: 'Nameserver Checker',
     summary: 'List authoritative nameservers, their IPs, and compare DNS with registry delegation.',
     description: 'Find the authoritative nameservers for a domain, resolve their addresses, read the SOA record and compare with the registry delegation from RDAP.',
     fields: [
@@ -63,13 +63,13 @@ export const TOOLS = [
     ],
   },
   {
-    id: 'ip', path: 'ip-lookup', icon: 'fa-location-dot', title: 'IP Lookup',
+    id: 'ip', path: 'ip-lookup', short: 'IP Lookup', category: 'network', icon: 'fa-location-dot', title: 'IP Lookup',
     summary: 'Classify an IPv4 or IPv6 address and show reverse DNS, ASN and registry network data.',
     description: 'Look up an IPv4 or IPv6 address: public or private classification, reverse DNS, ASN from Team Cymru and network data from RDAP.',
     fields: [{ name: 'ip', label: 'IP address', type: 'text', placeholder: '8.8.8.8 or 2001:4860:4860::8888', required: true, hint: 'Leave empty and press Lookup to inspect your own address.' }],
   },
   {
-    id: 'cname', path: 'cname-checker', icon: 'fa-link', title: 'CNAME Checker',
+    id: 'cname', path: 'cname-checker', short: 'CNAME', category: 'dns', icon: 'fa-link', title: 'CNAME Checker',
     summary: 'Follow a CNAME chain to its target and show TTL and the final addresses.',
     description: 'Inspect CNAME records for a hostname, follow the full chain to the final target and see the resolved addresses and TTL at each step.',
     fields: [
@@ -78,7 +78,7 @@ export const TOOLS = [
     ],
   },
   {
-    id: 'propagation', path: 'dns-propagation-checker', icon: 'fa-globe', title: 'DNS Propagation Checker',
+    id: 'propagation', path: 'dns-propagation-checker', short: 'Propagation', category: 'dns', icon: 'fa-globe', title: 'DNS Propagation Checker',
     summary: 'Compare answers from several independent public resolvers.',
     description: 'Compare DNS answers from several independent public DNS resolvers. This compares resolver answers, it is not a geographic measurement.',
     fields: [
@@ -87,6 +87,70 @@ export const TOOLS = [
     ],
   },
 ];
+
+export const CATEGORIES = [
+  { id: 'dns', title: 'DNS Tools', summary: 'Look up records, follow CNAME chains, check nameservers and compare resolvers.' },
+  { id: 'domain', title: 'Domain Tools', summary: 'Registration data from the authoritative registry.' },
+  { id: 'http', title: 'HTTP Tools', summary: 'Request a URL and inspect the status, redirects and headers it returns.' },
+  { id: 'security', title: 'SSL & Security Tools', summary: 'Read the certificate a server presents over TLS.' },
+  { id: 'network', title: 'IP & Network Tools', summary: 'Classify an address and find its network, ASN and reverse DNS.' },
+];
+
+export const toolsInCategory = (id) => TOOLS.filter((t) => t.category === id);
+
+// Deliberate internal-linking paths. `text` is the descriptive anchor text.
+export const TOOL_RELATED = {
+  dns: [
+    { id: 'propagation', text: 'Compare these answers across five public resolvers' },
+    { id: 'nameservers', text: 'Inspect the domain\'s authoritative nameservers' },
+    { id: 'records', text: 'See every record type for a hostname in one table' },
+  ],
+  propagation: [
+    { id: 'dns', text: 'Look up individual DNS record types in detail' },
+    { id: 'nameservers', text: 'Verify nameserver delegation after a DNS change' },
+    { id: 'rdap', text: 'Check the registry\'s nameserver data in WHOIS / RDAP' },
+  ],
+  nameservers: [
+    { id: 'rdap', text: 'Read the registry\'s delegation in the WHOIS / RDAP lookup' },
+    { id: 'propagation', text: 'Check whether resolvers agree on a DNS change' },
+    { id: 'dns', text: 'Query NS and SOA records with the DNS Checker' },
+  ],
+  rdap: [
+    { id: 'dns', text: 'Query the domain\'s DNS records' },
+    { id: 'nameservers', text: 'Compare registry delegation with live nameservers' },
+    { id: 'ssl', text: 'Check the domain\'s SSL certificate expiry' },
+  ],
+  records: [
+    { id: 'dns', text: 'Choose resolvers and record types in the DNS Checker' },
+    { id: 'cname', text: 'Follow a CNAME chain to its final target' },
+    { id: 'propagation', text: 'Compare record answers across public resolvers' },
+  ],
+  cname: [
+    { id: 'dns', text: 'Look up the target\'s A, AAAA and other records' },
+    { id: 'records', text: 'List all records for the hostname' },
+    { id: 'status', text: 'Confirm the hostname responds over HTTP' },
+  ],
+  headers: [
+    { id: 'status', text: 'Check the HTTP status code and redirect chain' },
+    { id: 'ssl', text: 'Inspect the site\'s SSL certificate' },
+    { id: 'dns', text: 'Check the hostname\'s DNS records' },
+  ],
+  status: [
+    { id: 'headers', text: 'Inspect the full HTTP response headers' },
+    { id: 'ssl', text: 'Inspect the SSL certificate if the connection fails with a TLS error' },
+    { id: 'dns', text: 'Check DNS if the hostname does not resolve' },
+  ],
+  ssl: [
+    { id: 'headers', text: 'Check security headers such as HSTS' },
+    { id: 'status', text: 'Check the HTTP status and redirects' },
+    { id: 'rdap', text: 'Check when the domain registration expires' },
+  ],
+  ip: [
+    { id: 'dns', text: 'Run a PTR (reverse DNS) query for an address in the DNS Checker' },
+    { id: 'nameservers', text: 'Find the IP addresses of a domain\'s nameservers' },
+    { id: 'headers', text: 'Inspect the HTTP headers of a site on this address' },
+  ],
+};
 
 export const toolById = (id) => TOOLS.find((t) => t.id === id);
 

@@ -1,51 +1,124 @@
-// Build-time HTML templates. Output is plain static HTML; no runtime rendering is needed for SEO.
-import { TOOLS, TOOL_NOTES } from '../../src/core/tools.js';
-import { SITE, DOH_PROVIDERS, DEFAULT_PROVIDER } from '../../src/core/constants.js';
+// Build-time HTML templates. Output is plain static HTML so SEO and no-JS rendering do not depend on scripts.
+import { createHash } from 'node:crypto';
+import { TOOL_NOTES, TOOL_RELATED, CATEGORIES, toolsInCategory, toolById } from '../../src/core/tools.js';
+import { API, ERROR_CODES, apiById } from '../../src/core/api-spec.js';
+import { SITE, DOH_PROVIDERS, DEFAULT_PROVIDER, DNS_TYPE_LIST, LIMITS } from '../../src/core/constants.js';
+import { buildSprite, icon } from './icons.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export const toolUrl = (t) => `/${t.path}/`;
+export const BOOT_SCRIPT = "document.documentElement.classList.add('js')";
+export const BOOT_HASH = `sha256-${createHash('sha256').update(BOOT_SCRIPT).digest('base64')}`;
+const OG_IMAGE = { path: '/og-image.png', width: 1200, height: 630, alt: 'Checker Tools: DNS, RDAP, HTTP, SSL and IP checkers' };
+const SHARED_MODULES = ['tools/shared/tool-page.js', 'core/api-client.js', 'core/error-handler.js', 'core/dom.js', 'components/loading.js', 'components/notifications.js', 'components/navigation.js', 'components/results-table.js'];
+
+/* ---------- shared layout pieces ---------- */
 
 function nav(activeId) {
-  const links = TOOLS.map((t) => `<li><a href="${toolUrl(t)}"${t.id === activeId ? ' aria-current="page"' : ''}><i class="fa-solid ${t.icon}" aria-hidden="true"></i><span>${esc(t.title)}</span></a></li>`).join('');
+  const groups = CATEGORIES.map((c) => {
+    const links = toolsInCategory(c.id).map((t) => `<li><a class="nav-link" href="${toolUrl(t)}"${t.id === activeId ? ' aria-current="page"' : ''}>${icon(t.icon)}<span>${esc(t.short)}</span></a></li>`).join('');
+    return `<div class="nav-group"><p class="nav-label" id="nav-${c.id}">${esc(c.title)}</p><ul aria-labelledby="nav-${c.id}">${links}</ul></div>`;
+  }).join('');
   return `<header class="site-header">
   <div class="container header-bar">
-    <a class="brand" href="/"><i class="fa-solid fa-stethoscope" aria-hidden="true"></i><span>${esc(SITE.name)}</span></a>
-    <button class="nav-toggle btn" type="button" aria-expanded="false" aria-controls="site-nav"><i class="fa-solid fa-bars" aria-hidden="true"></i><span>Tools</span></button>
+    <a class="brand" href="/">${icon('stethoscope')}<span>${esc(SITE.name)}</span></a>
+    <button class="nav-toggle btn" type="button" aria-expanded="false" aria-controls="site-nav">${icon('bars')}<span>Tools menu</span></button>
   </div>
-  <nav id="site-nav" class="site-nav" aria-label="Tools"><div class="container"><ul>${links}</ul></div></nav>
+  <nav id="site-nav" class="site-nav" aria-label="Tools"><div class="container nav-groups">${groups}</div></nav>
 </header>`;
 }
 
 function footer() {
+  const cols = CATEGORIES.map((c) => `<div><p class="foot-title">${esc(c.title)}</p><ul>${toolsInCategory(c.id).map((t) => `<li><a class="foot-link" href="${toolUrl(t)}">${esc(t.title)}</a></li>`).join('')}</ul></div>`).join('');
   return `<footer class="site-footer"><div class="container">
-  <p>${esc(SITE.name)} runs real queries against public DNS, RDAP and HTTP services. Results reflect what those services return when you check.</p>
-  <p><a href="${SITE.repo}" rel="noopener">Source on GitHub</a> · <a href="/sitemap.xml">Sitemap</a></p>
+  <nav aria-label="Footer" class="foot-grid">${cols}
+    <div><p class="foot-title">Resources</p><ul>
+      <li><a class="foot-link" href="/docs/">API documentation</a></li>
+      <li><a class="foot-link" href="/openapi.json">OpenAPI specification (JSON)</a></li>
+      <li><a class="foot-link" href="/llms.txt">llms.txt for AI assistants</a></li>
+      <li><a class="foot-link" href="/privacy/">Privacy and data handling</a></li>
+      <li><a class="foot-link" href="${SITE.repo}" rel="noopener">Source code on GitHub</a></li>
+    </ul></div>
+  </nav>
+  <p class="foot-note">${esc(SITE.name)} runs real queries against public DNS, RDAP and HTTP services; results reflect what those services return when you check. Icons: <a class="foot-link" href="https://fontawesome.com/license/free" rel="noopener">Font Awesome Free</a> (CC BY 4.0).</p>
 </div></footer>`;
 }
 
-function head({ title, description, canonical, siteUrl, jsonLd }) {
-  const url = `${siteUrl}${canonical}`;
+function crumbs(items) {
+  const last = items.length - 1;
+  return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${items.map((c, i) => `<li>${i === last ? `<span aria-current="page">${esc(c.name)}</span>` : `<a href="${c.href}">${esc(c.name)}</a>`}</li>`).join('')}</ol></nav>`;
+}
+
+function jsonLdGraph({ siteUrl, path, name, description, crumbItems, extra = [] }) {
+  const url = `${siteUrl}${path}`;
+  const graph = [
+    { '@type': 'WebSite', '@id': `${siteUrl}/#website`, url: `${siteUrl}/`, name: SITE.name, description: SITE.description, inLanguage: 'en' },
+    { '@type': 'WebPage', '@id': `${url}#webpage`, url, name, description, isPartOf: { '@id': `${siteUrl}/#website` }, inLanguage: 'en', ...(crumbItems ? { breadcrumb: { '@id': `${url}#breadcrumb` } } : {}) },
+    ...(crumbItems ? [{ '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`, itemListElement: crumbItems.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: `${siteUrl}${c.href}` })) }] : []),
+    ...extra,
+  ];
+  return { '@context': 'https://schema.org', '@graph': graph };
+}
+
+function head({ title, description, path, siteUrl, jsonLd, noindex = false, modules = [] }) {
+  const url = `${siteUrl}${path}`;
+  const img = `${siteUrl}${OG_IMAGE.path}`;
   return `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
+<meta name="robots" content="${noindex ? 'noindex,nofollow' : 'index,follow,max-image-preview:large'}">
 <link rel="canonical" href="${esc(url)}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${esc(SITE.name)}">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(url)}">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${esc(img)}">
+<meta property="og:image:width" content="${OG_IMAGE.width}">
+<meta property="og:image:height" content="${OG_IMAGE.height}">
+<meta property="og:image:alt" content="${esc(OG_IMAGE.alt)}">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(description)}">
-<link rel="stylesheet" href="/assets/vendor/fontawesome/css/fontawesome.min.css">
-<link rel="stylesheet" href="/assets/vendor/fontawesome/css/solid.min.css">
+<meta name="twitter:image" content="${esc(img)}">
+<meta name="twitter:image:alt" content="${esc(OG_IMAGE.alt)}">
+<script>${BOOT_SCRIPT}</script>
 <link rel="stylesheet" href="/assets/css/site.css">
+${modules.map((m) => `<link rel="modulepreload" href="/assets/js/${m}">`).join('\n')}
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}`;
 }
+
+const layout = ({ headHtml, body, scripts = '' }) => `<!DOCTYPE html>
+<html lang="en">
+<head>
+${headHtml}
+</head>
+<body>
+${buildSprite()}
+<a class="skip-link" href="#main">Skip to main content</a>
+${body}
+<div id="toasts" class="toasts" aria-hidden="true"></div>
+<p id="announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+${scripts}
+</body>
+</html>
+`;
+
+const navScript = '<script type="module" src="/assets/js/components/navigation.js"></script>';
+
+/** Table with data-label attributes so it can stack into labelled rows on small screens. */
+function table(headers, rows, { mono = [] } = {}) {
+  const head = `<tr>${headers.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr>`;
+  const body = rows.map((r) => `<tr>${r.map((c, i) => `<td data-label="${esc(headers[i])}"${mono.includes(i) ? ' class="mono"' : ''}>${c}</td>`).join('')}</tr>`).join('');
+  return `<div class="table-wrap"><table class="stack"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+}
+
+/* ---------- forms ---------- */
 
 function field(f) {
   const id = `f-${f.name}`;
@@ -53,7 +126,7 @@ function field(f) {
   const described = f.hint ? ` aria-describedby="${id}-hint"` : '';
   if (f.type === 'checkboxes') {
     const boxes = f.options.map((o) => `<label class="check"><input type="checkbox" name="${f.name}" value="${o}"${f.defaults?.includes(o) ? ' checked' : ''}><span>${o}</span></label>`).join('');
-    return `<fieldset class="field"><legend>${esc(f.label)}</legend><div class="checks">${boxes}</div><div class="mini-actions"><button type="button" class="link-btn" data-check-all="${f.name}">Select all</button><button type="button" class="link-btn" data-check-none="${f.name}">Select none</button></div></fieldset>`;
+    return `<fieldset class="field field-full"><legend>${esc(f.label)}</legend><div class="checks">${boxes}</div><div class="mini-actions"><button type="button" class="link-btn" data-check-all="${f.name}">Select all</button><button type="button" class="link-btn" data-check-none="${f.name}">Select none</button></div></fieldset>`;
   }
   if (f.type === 'provider') {
     const opts = Object.entries(DOH_PROVIDERS).map(([k, p]) => `<option value="${k}"${k === DEFAULT_PROVIDER ? ' selected' : ''}>${esc(p.label)}</option>`).join('');
@@ -61,130 +134,328 @@ function field(f) {
   }
   if (f.type === 'select') {
     const opts = f.options.map((o) => `<option value="${o}"${f.defaults?.includes(o) ? ' selected' : ''}>${o}</option>`).join('');
-    return `<div class="field field-narrow"><label for="${id}">${esc(f.label)}</label><select id="${id}" name="${f.name}">${opts}</select></div>`;
+    return `<div class="field"><label for="${id}">${esc(f.label)}</label><select id="${id}" name="${f.name}">${opts}</select></div>`;
   }
   const inputType = f.type === 'url' ? 'url' : f.type === 'number' ? 'number' : 'text';
   const extra = f.type === 'number' ? ' min="1" max="65535" inputmode="numeric"' : f.type === 'url' ? ' inputmode="url"' : ' inputmode="text"';
   const value = f.defaults?.[0] ? ` value="${esc(f.defaults[0])}"` : '';
-  return `<div class="field field-grow${f.type === 'number' ? ' field-narrow' : ''}"><label for="${id}">${esc(f.label)}</label><input id="${id}" name="${f.name}" type="${inputType}"${extra}${value} placeholder="${esc(f.placeholder || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"${f.required ? ' required' : ''}${described}>${hint}</div>`;
+  return `<div class="field${f.type === 'number' ? '' : ' field-grow'}"><label for="${id}">${esc(f.label)}</label><input id="${id}" name="${f.name}" type="${inputType}"${extra}${value} placeholder="${esc(f.placeholder || '')}" autocomplete="off"${inputType === 'text' ? ' autocapitalize="off"' : ''} spellcheck="false"${f.required ? ' required' : ''}${described}>${hint}</div>`;
 }
 
-const layout = ({ headHtml, body, scripts, bodyClass = '' }) => `<!doctype html>
-<html lang="en">
-<head>
-${headHtml}
-</head>
-<body class="${bodyClass}">
-<a class="skip-link" href="#main">Skip to content</a>
-${body}
-${scripts}
-</body>
-</html>
-`;
+/* ---------- pages ---------- */
 
 export function renderToolPage(tool, siteUrl) {
   const notes = TOOL_NOTES[tool.id];
-  const others = TOOLS.filter((t) => t.id !== tool.id).map((t) => `<li><a href="${toolUrl(t)}">${esc(t.title)}</a></li>`).join('');
+  const category = CATEGORIES.find((c) => c.id === tool.category);
+  const path = toolUrl(tool);
+  const crumbItems = [{ name: 'Home', href: '/' }, { name: category.title, href: `/#${category.id}` }, { name: tool.title, href: path }];
+  const related = TOOL_RELATED[tool.id].map((r) => { const t = toolById(r.id); return `<li><a href="${toolUrl(t)}">${esc(r.text)}</a> <span class="muted">(${esc(t.title)})</span></li>`; }).join('');
+  const api = API.find((a) => a.tool === tool.id);
+  const apiNote = api ? `    <p>Developers can call this tool over HTTP: see <a href="/docs/#${api.id}">the <code>${esc(api.path)}</code> endpoint documentation</a>.</p>\n` : '';
   const title = `${tool.title} | ${SITE.name}`;
-  const ld = {
-    '@context': 'https://schema.org', '@type': 'WebApplication', name: tool.title, description: tool.description,
-    url: `${siteUrl}${toolUrl(tool)}`, applicationCategory: 'DeveloperApplication', operatingSystem: 'Any', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-  };
+  const app = { '@type': 'WebApplication', '@id': `${siteUrl}${path}#app`, name: tool.title, description: tool.description, url: `${siteUrl}${path}`, applicationCategory: 'DeveloperApplication', operatingSystem: 'Any', browserRequirements: 'Requires JavaScript', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, mainEntityOfPage: { '@id': `${siteUrl}${path}#webpage` } };
   const body = `${nav(tool.id)}
-<main id="main" class="container" data-tool="${tool.id}">
-  <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <span>${esc(tool.title)}</span></nav>
-  <h1><i class="fa-solid ${tool.icon}" aria-hidden="true"></i> ${esc(tool.title)}</h1>
+<main id="main" class="container" tabindex="-1" data-tool="${tool.id}">
+  ${crumbs(crumbItems)}
+  <h1>${icon(tool.icon)}<span>${esc(tool.title)}</span></h1>
   <p class="lead">${esc(tool.description)}</p>
   <section class="panel" aria-label="${esc(tool.title)} form">
     <form id="tool-form" novalidate>
       ${tool.fields.map((f) => field(f)).join('\n      ')}
       <div class="actions">
-        <button type="submit" class="btn primary" id="submit-btn"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Check</span></button>
-        <button type="button" class="btn" id="cancel-btn" hidden><i class="fa-solid fa-xmark" aria-hidden="true"></i><span>Cancel</span></button>
-        <button type="reset" class="btn" id="clear-btn"><i class="fa-solid fa-eraser" aria-hidden="true"></i><span>Clear</span></button>
+        <button type="submit" class="btn primary" id="submit-btn">${icon('magnifying-glass')}<span>Check</span></button>
+        <button type="button" class="btn" id="cancel-btn" hidden>${icon('xmark')}<span>Cancel</span></button>
+        <button type="reset" class="btn" id="clear-btn">${icon('eraser')}<span>Clear</span></button>
       </div>
       <p class="form-error" id="form-error" role="alert" hidden></p>
     </form>
-    <noscript><p class="form-error">This tool needs JavaScript enabled to run queries.</p></noscript>
+    <noscript><p class="form-error">This tool needs JavaScript to run queries.</p></noscript>
   </section>
-  <section id="results" class="results" aria-live="polite" aria-label="Results" data-state="empty">
-    <div class="state state-empty"><i class="fa-regular fa-circle" aria-hidden="true"></i><p>Enter a value above and press Check. Results appear here.</p></div>
+  <section id="results" class="results" aria-label="Results" data-state="empty">
+    <div class="state state-empty">${icon('circle-info')}<p>Enter a value above and press Check. Results appear here.</p></div>
   </section>
   <section class="prose" aria-labelledby="about-h">
     <h2 id="about-h">About this tool</h2>
     <p>${esc(notes.about)}</p>
     <h3>Limitations</h3>
     <ul>${notes.limits.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+${apiNote}  </section>
+  <section class="prose" aria-labelledby="related-h">
+    <h2 id="related-h">Related tools</h2>
+    <ul class="related">${related}</ul>
+    <p><a href="/#${category.id}">Back to all ${esc(category.title)}</a></p>
   </section>
-  <section class="prose" aria-labelledby="more-h"><h2 id="more-h">More tools</h2><ul class="inline-list">${others}</ul></section>
 </main>
-${footer()}
-<div id="toasts" class="toasts" role="status" aria-live="polite"></div>`;
+${footer()}`;
   return layout({
-    headHtml: head({ title, description: tool.description, canonical: toolUrl(tool), siteUrl, jsonLd: ld }),
+    headHtml: head({ title, description: tool.description, path, siteUrl, modules: SHARED_MODULES.concat(`tools/${tool.id}/index.js`), jsonLd: jsonLdGraph({ siteUrl, path, name: title, description: tool.description, crumbItems, extra: [app] }) }),
     body,
     scripts: `<script type="module" src="/assets/js/tools/${tool.id}/index.js"></script>`,
   });
 }
 
 export function renderHome(siteUrl) {
-  const cards = TOOLS.map((t) => `<li class="card"><a href="${toolUrl(t)}"><i class="fa-solid ${t.icon}" aria-hidden="true"></i><h3>${esc(t.title)}</h3><p>${esc(t.summary)}</p></a></li>`).join('');
-  const ld = {
-    '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: siteUrl, description: SITE.description,
-  };
+  const sections = CATEGORIES.map((c) => `<section aria-labelledby="${c.id}-h" id="${c.id}" class="category">
+    <h2 id="${c.id}-h">${esc(c.title)}</h2>
+    <p class="muted">${esc(c.summary)}</p>
+    <ul class="cards">${toolsInCategory(c.id).map((t) => `<li class="card"><a href="${toolUrl(t)}">${icon(t.icon)}<h3>${esc(t.title)}</h3><p>${esc(t.summary)}</p></a></li>`).join('')}</ul>
+  </section>`).join('\n  ');
+  const desc = `${SITE.description} Every result comes from a live query.`;
   const body = `${nav(null)}
-<main id="main" class="container">
+<main id="main" class="container" tabindex="-1">
   <h1>Network and domain checker tools</h1>
-  <p class="lead">${esc(SITE.description)} Every result comes from a live query to a public DNS resolver, RDAP registry or the target server. Nothing is simulated.</p>
-  <section aria-labelledby="tools-h"><h2 id="tools-h" class="sr-only">All tools</h2><ul class="cards">${cards}</ul></section>
+  <p class="lead">${esc(SITE.description)} Every result comes from a live query to a public DNS resolver, RDAP registry or the target server. Nothing is simulated, and when a service is unavailable you see the actual failure.</p>
+  ${sections}
   <section class="prose" aria-labelledby="how-h">
     <h2 id="how-h">How results are produced</h2>
     <ul>
       <li>DNS tools query public resolvers over DNS-over-HTTPS and name the resolver in every result.</li>
       <li>WHOIS / RDAP finds the registry through the IANA bootstrap file, so each TLD is queried at its own server.</li>
-      <li>HTTP tools make server-side requests from Cloudflare with strict SSRF protection. Private and internal addresses are blocked.</li>
-      <li>When a service is unavailable you see the actual failure, not a placeholder.</li>
+      <li>HTTP tools make server-side requests from Cloudflare with SSRF protection. Private and internal addresses are blocked.</li>
+      <li>The SSL checker performs a real TLS 1.2 handshake. It has documented limits, listed on its page.</li>
     </ul>
+    <p>Developers can use the same engine through the <a href="/docs/">API documentation</a>. Read how queries are handled in <a href="/privacy/">privacy and data handling</a>.</p>
   </section>
 </main>
 ${footer()}`;
   return layout({
-    headHtml: head({ title: `${SITE.name}: DNS, RDAP, HTTP, SSL and IP checkers`, description: SITE.description, canonical: '/', siteUrl, jsonLd: ld }),
+    headHtml: head({ title: `${SITE.name}: DNS, RDAP, HTTP, SSL and IP checkers`, description: desc, path: '/', siteUrl, modules: ['components/navigation.js'], jsonLd: jsonLdGraph({ siteUrl, path: '/', name: SITE.name, description: desc }) }),
     body,
-    scripts: '<script type="module" src="/assets/js/components/navigation.js"></script>',
+    scripts: navScript,
+  });
+}
+
+function endpointDoc(a) {
+  const tool = toolById(a.tool);
+  const params = table(['Parameter', 'Required', 'Description', 'Values'], a.params.map((p) => [`<code>${esc(p.name)}</code>`, p.required ? 'Yes' : 'No', esc(p.description), p.enum ? `${p.enum.map((v) => `<code>${esc(v)}</code>`).join(', ')}${p.default ? `<br>Default: <code>${esc(p.default)}</code>` : ''}` : (p.example ? `Example: <code>${esc(p.example)}</code>` : '')]));
+  return `<section aria-labelledby="${a.id}-h" id="${a.id}">
+    <h3 id="${a.id}-h"><code>GET ${esc(a.path)}</code></h3>
+    <p>${esc(a.summary)}. ${esc(a.description)} Used by the <a href="${toolUrl(tool)}">${esc(tool.title)}</a>.</p>
+    ${params}
+    <p>Example: <code>${esc(a.example)}</code>. Rate limit: ${a.limit} requests per minute per client (best effort). ${a.cacheSeconds ? `Responses may be cached for ${a.cacheSeconds} s.` : 'Responses are not cached.'}</p>
+  </section>`;
+}
+
+export function renderDocs(siteUrl) {
+  const path = '/docs/';
+  const crumbItems = [{ name: 'Home', href: '/' }, { name: 'API documentation', href: path }];
+  const desc = 'Reference for the Checker Tools HTTP API: endpoints, parameters, response format, error codes, supported DNS record types, data sources and limits.';
+  const errors = table(['Code', 'HTTP status', 'Meaning'], Object.entries(ERROR_CODES).map(([c, [s, m]]) => [`<code>${c}</code>`, String(s), esc(m)]));
+  const providers = table(['Value', 'Resolver', 'Endpoint'], Object.entries(DOH_PROVIDERS).map(([k, p]) => [`<code>${k}</code>`, esc(p.label), `<code>${esc(p.url)}</code>`]));
+  const body = `${nav(null)}
+<main id="main" class="container" tabindex="-1">
+  ${crumbs(crumbItems)}
+  <h1>${icon('book')}<span>API documentation</span></h1>
+  <p class="lead">The tools on this site are backed by a small, read-only JSON API. It exists to serve this website and is provided without any uptime guarantee. Machine-readable descriptions: <a href="/openapi.json">OpenAPI 3.1 (JSON)</a> and <a href="/llms.txt">llms.txt</a>.</p>
+  <section class="prose" aria-labelledby="overview-h">
+    <h2 id="overview-h">Overview</h2>
+    <ul>
+      <li>All endpoints use <code>GET</code> and return <code>application/json; charset=utf-8</code>.</li>
+      <li>The API is same-origin only. It sends no CORS headers, and cross-origin or cross-site browser requests are rejected with <code>CROSS_ORIGIN</code>.</li>
+      <li>Responses to probing endpoints are <code>no-store</code>. Pages under <code>/api/</code> are excluded from search indexing.</li>
+      <li>Please be considerate: limits are enforced per client and abusive traffic may be blocked.</li>
+    </ul>
+    <h3>Response format</h3>
+    <p>Success: <code>{"ok": true, ...}</code> with endpoint-specific fields. Failure: <code>{"ok": false, "error": {"code": "...", "message": "...", "details": {}}}</code> with a matching HTTP status. Upstream failures that still allow partial output (for example one resolver timing out) are reported per item as <code>status: "TIMEOUT"</code> or <code>"ERROR"</code>, never as a fabricated success.</p>
+  </section>
+  <section class="prose" aria-labelledby="endpoints-h">
+    <h2 id="endpoints-h">Endpoints</h2>
+    ${API.map(endpointDoc).join('\n    ')}
+  </section>
+  <section class="prose" aria-labelledby="errors-h"><h2 id="errors-h">Error codes</h2>${errors}</section>
+  <section class="prose" aria-labelledby="types-h">
+    <h2 id="types-h">Supported DNS record types</h2>
+    <p>${DNS_TYPE_LIST.map((t) => `<code>${t}</code>`).join(', ')}. Propagation supports A, AAAA, CNAME, MX, NS and TXT.</p>
+    <h3>DNS-over-HTTPS resolvers</h3>
+    ${providers}
+    <p>Resolvers are recursive and cache answers. Their locations are not verified, so none are reported.</p>
+  </section>
+  <section class="prose" aria-labelledby="limits-h">
+    <h2 id="limits-h">Data sources and limits</h2>
+    <ul>
+      <li><strong>RDAP:</strong> the server is found in the <a href="https://data.iana.org/rdap/dns.json" rel="noopener">IANA bootstrap registry</a>, cached for 24 hours per instance. Only HTTPS endpoints are used. TLDs missing from the registry return <code>UNSUPPORTED_TLD</code>.</li>
+      <li><strong>HTTP tools:</strong> only <code>http</code> and <code>https</code> on ports 80, 443, 8080 and 8443. Private, loopback, link-local and reserved destinations are blocked and every redirect hop is revalidated. Timeout ${LIMITS.httpTimeoutMs / 1000} s, at most ${LIMITS.maxRedirects} redirects, response bodies are not read.</li>
+      <li><strong>IP lookup:</strong> ASN data comes from Team Cymru's DNS service and network data from RDAP. There is no geolocation database.</li>
+      <li><strong>SSL:</strong> a TLS 1.2 handshake only. Signatures and revocation are not verified, and Cloudflare-proxied hosts usually cannot be inspected.</li>
+    </ul>
+    <p>See <a href="/privacy/">privacy and data handling</a> for how requests are processed.</p>
+  </section>
+</main>
+${footer()}`;
+  return layout({
+    headHtml: head({ title: `API documentation | ${SITE.name}`, description: desc, path, siteUrl, modules: ['components/navigation.js'], jsonLd: jsonLdGraph({ siteUrl, path, name: `API documentation | ${SITE.name}`, description: desc, crumbItems }) }),
+    body,
+    scripts: navScript,
+  });
+}
+
+export function renderPrivacy(siteUrl) {
+  const path = '/privacy/';
+  const crumbItems = [{ name: 'Home', href: '/' }, { name: 'Privacy and data handling', href: path }];
+  const desc = 'What happens to the domains, URLs and IP addresses you enter in Checker Tools, which third parties receive them, and what this site does not do.';
+  const body = `${nav(null)}
+<main id="main" class="container" tabindex="-1">
+  ${crumbs(crumbItems)}
+  <h1>${icon('shield-halved')}<span>Privacy and data handling</span></h1>
+  <p class="lead">A plain description of how queries are handled. It is not legal advice, and it describes this software, not the policies of the third parties named below.</p>
+  <section class="prose" aria-labelledby="stores-h">
+    <h2 id="stores-h">What this site stores</h2>
+    <ul>
+      <li>There is no database, no user accounts, no cookies set by this site and no analytics or advertising scripts.</li>
+      <li>Rate limiting keeps a short-lived counter per client address in memory of the serving instance only.</li>
+      <li>After a successful check, the page puts your input in its own address (for example <code>?name=example.com</code>) so you can share or reload the result. That address is visible in your browser history.</li>
+    </ul>
+  </section>
+  <section class="prose" aria-labelledby="third-h">
+    <h2 id="third-h">Who receives what you enter</h2>
+    <ul>
+      <li><strong>DNS tools:</strong> the domain name goes to the DNS-over-HTTPS resolver you select (Cloudflare, Google, AdGuard, NextDNS or DNS.SB). Propagation sends it to all five.</li>
+      <li><strong>WHOIS / RDAP:</strong> the domain goes to IANA (bootstrap file, which contains no query), then to the registry and, where applicable, the registrar RDAP server.</li>
+      <li><strong>IP lookup:</strong> the address goes to a DNS resolver (reverse DNS and Team Cymru ASN data) and to the regional internet registry's RDAP server.</li>
+      <li><strong>HTTP and SSL tools:</strong> the target server receives a request from Cloudflare's network. It sees a Cloudflare address and the user agent <code>CheckerTools/1.0</code>, not your address.</li>
+      <li><strong>Hosting:</strong> the site and API run on Cloudflare Pages, which processes standard request metadata under Cloudflare's own policies.</li>
+    </ul>
+  </section>
+  <section class="prose" aria-labelledby="care-h">
+    <h2 id="care-h">Things to be aware of</h2>
+    <ul>
+      <li>Do not enter secrets in URLs. A URL you check is sent to its server, including any query string.</li>
+      <li>"Your own IP" in the IP tool uses the address Cloudflare sees for your connection. City and region come from Cloudflare's request metadata and appear only for your own address.</li>
+      <li>Security issues can be reported privately through GitHub Security Advisories on the <a href="${SITE.repo}" rel="noopener">project repository</a>.</li>
+    </ul>
+    <p>Back to the <a href="/docs/">API documentation</a> or <a href="/">all tools</a>.</p>
+  </section>
+</main>
+${footer()}`;
+  return layout({
+    headHtml: head({ title: `Privacy and data handling | ${SITE.name}`, description: desc, path, siteUrl, modules: ['components/navigation.js'], jsonLd: jsonLdGraph({ siteUrl, path, name: `Privacy and data handling | ${SITE.name}`, description: desc, crumbItems }) }),
+    body,
+    scripts: navScript,
   });
 }
 
 export function render404(siteUrl) {
   const body = `${nav(null)}
-<main id="main" class="container"><h1>Page not found</h1><p class="lead">That page does not exist. Pick a tool from the menu or go to the <a href="/">home page</a>.</p></main>
+<main id="main" class="container" tabindex="-1"><h1>Page not found</h1><p class="lead">That page does not exist. Choose a tool from the menu or go to the <a href="/">home page</a>.</p></main>
 ${footer()}`;
   return layout({
-    headHtml: `${head({ title: `Page not found | ${SITE.name}`, description: 'Page not found.', canonical: '/404.html', siteUrl })}\n<meta name="robots" content="noindex">`,
+    headHtml: head({ title: `Page not found | ${SITE.name}`, description: 'The requested page does not exist. Use the menu to open one of the DNS, RDAP, HTTP, SSL or IP checker tools.', path: '/404.html', siteUrl, noindex: true }),
     body,
-    scripts: '<script type="module" src="/assets/js/components/navigation.js"></script>',
+    scripts: navScript,
   });
 }
 
-export function renderSitemap(siteUrl, lastmod) {
-  const urls = ['/', ...TOOLS.map(toolUrl)].map((p) => `  <url><loc>${siteUrl}${p}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n');
+/* ---------- machine-readable files ---------- */
+
+/** @param {{path:string, lastmod:string|null}[]} pages */
+export function renderSitemap(siteUrl, pages) {
+  const urls = pages.map((p) => `  <url><loc>${siteUrl}${p.path}</loc>${p.lastmod ? `<lastmod>${p.lastmod}</lastmod>` : ''}</url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
+export const renderRobots = (siteUrl) => `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
+
+export function renderLlms(siteUrl) {
+  const tools = CATEGORIES.map((c) => `### ${c.title}\n${toolsInCategory(c.id).map((t) => `- [${t.title}](${siteUrl}${toolUrl(t)}): ${t.description}`).join('\n')}`).join('\n\n');
+  const endpoints = API.map((a) => `- \`GET ${a.path}\` (${a.params.map((p) => `${p.name}${p.required ? '' : '?'}`).join(', ')}): ${a.summary}. Example: ${siteUrl}${a.example}`).join('\n');
+  return `# ${SITE.name}
+
+> ${SITE.description} Every result comes from a live query to a public DNS resolver, RDAP registry or the target server. Nothing is simulated. This file is generated from the site's source at build time.
+
+Site: ${siteUrl}/
+Source code: ${SITE.repo}
+
+## Tools
+
+${tools}
+
+## Documentation
+
+- [API documentation](${siteUrl}/docs/): endpoints, parameters, response format, error codes.
+- [OpenAPI 3.1 specification](${siteUrl}/openapi.json): machine-readable API description.
+- [Privacy and data handling](${siteUrl}/privacy/): which third parties receive entered values.
+- [Sitemap](${siteUrl}/sitemap.xml)
+
+## API endpoints
+
+All endpoints are \`GET\`, return JSON of the form \`{"ok":true,...}\` or \`{"ok":false,"error":{"code","message"}}\`, are same-origin (no CORS headers) and rate limited. The API serves this website; use it considerately.
+
+${endpoints}
+
+## Capabilities and behaviour
+
+- DNS record types: ${DNS_TYPE_LIST.join(', ')}. Queries use DNS-over-HTTPS resolvers: ${Object.values(DOH_PROVIDERS).map((p) => p.label).join('; ')}. Answers come from recursive resolvers and include their caches.
+- RDAP: the server is discovered from the IANA bootstrap registry (https://data.iana.org/rdap/dns.json, cached 24 hours). For thin registries such as .com the registrar's RDAP server is queried too. Only HTTPS is used. Redacted fields are shown as published and never filled in. TLDs missing from the bootstrap registry (for example .io) are reported as unsupported.
+- HTTP tools: server-side GET/HEAD from Cloudflare's network. Redirects are followed manually (maximum ${LIMITS.maxRedirects}) and each hop is validated. Only response headers are read.
+- IP lookup: IPv4 and IPv6 classification, reverse DNS, ASN (Team Cymru DNS service) and network registration data (RDAP). There is no geolocation database; the country is the registration country.
+- Propagation: compares answers from five public resolvers queried from Cloudflare's network. It is not a geographic measurement.
+
+## Limitations
+
+- SSL certificate inspection uses a TLS 1.2 handshake only; TLS 1.3-only servers cannot be read. Signatures and revocation are not verified. Cloudflare-proxied hosts usually cannot be inspected because Workers cannot open sockets to Cloudflare's own network.
+- Some websites block or vary responses for automated clients, so HTTP results may differ from what a browser sees.
+- Results depend on third-party services (resolvers, RDAP servers, Team Cymru) and can be rate limited or unavailable; such failures are reported as errors.
+
+## Security and privacy
+
+- Outbound requests are limited to public internet destinations: http/https only, ports 80, 443, 8080 and 8443, private/loopback/link-local/reserved addresses blocked, redirects revalidated.
+- No accounts, cookies, database or analytics. See the privacy page for details.
+- Adding this file does not guarantee that any AI system will index or cite this site.
+`;
+}
+
+export function renderOpenApi(siteUrl) {
+  const paths = {};
+  for (const a of API) {
+    paths[a.path] = {
+      get: {
+        operationId: `get_${a.id}`, summary: a.summary, description: a.description, tags: [toolById(a.tool).category],
+        externalDocs: { url: `${siteUrl}/docs/#${a.id}` },
+        parameters: a.params.map((p) => ({ name: p.name, in: 'query', required: p.required, description: p.description, schema: { type: 'string', ...(p.enum ? { enum: p.enum } : {}), ...(p.default ? { default: p.default } : {}) }, ...(p.example ? { example: p.example } : {}) })),
+        responses: {
+          200: { description: 'Success. The body always contains ok: true plus endpoint-specific fields.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Success' } } } },
+          default: { description: 'Error. HTTP status matches the error code (400, 403, 404, 429, 502, 504 or 500).', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } }, headers: { 'Retry-After': { description: 'Seconds to wait, on 429 responses.', schema: { type: 'integer' } } } },
+        },
+      },
+    };
+  }
+  return JSON.stringify({
+    openapi: '3.1.0',
+    info: { title: `${SITE.name} API`, version: '1.0.0', description: `${SITE.description} Same-origin JSON API that backs the website. No guarantees of availability.`, license: { name: 'MIT', identifier: 'MIT' } },
+    servers: [{ url: siteUrl }],
+    paths,
+    components: {
+      schemas: {
+        Success: { type: 'object', required: ['ok'], properties: { ok: { const: true } }, additionalProperties: true },
+        Error: { type: 'object', required: ['ok', 'error'], properties: { ok: { const: false }, error: { type: 'object', required: ['code', 'message'], properties: { code: { type: 'string', enum: Object.keys(ERROR_CODES) }, message: { type: 'string' }, details: { type: 'object', additionalProperties: true } } } } },
+      },
+    },
+  }, null, 2);
+}
+
 export function renderHeaders() {
-  const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  const csp = `default-src 'self'; script-src 'self' '${BOOT_HASH}'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
   return `/*
   Content-Security-Policy: ${csp}
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
-  Strict-Transport-Security: max-age=31536000
 /assets/*
-  Cache-Control: public, max-age=3600, must-revalidate
+  Cache-Control: public, max-age=600, must-revalidate
 /
   Cache-Control: public, max-age=300, must-revalidate
 /*/
   Cache-Control: public, max-age=300, must-revalidate
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600, must-revalidate
+/robots.txt
+  Content-Type: text/plain; charset=utf-8
+/openapi.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=3600, must-revalidate
 `;
 }
+
+export { apiById };

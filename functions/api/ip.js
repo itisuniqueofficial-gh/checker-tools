@@ -1,4 +1,5 @@
 import { createEndpoint } from '../../src/core/response.js';
+import { endpointOptions } from '../../src/core/api-spec.js';
 import { AppError } from '../../src/core/error-handler.js';
 import { ipVersion } from '../../src/core/validators.js';
 import { lookupIp } from '../../src/services/ip-service.js';
@@ -16,4 +17,4 @@ export const onRequest = createEndpoint(async ({ params, request, signal }) => {
   if (!ipVersion(ip)) throw new AppError('INVALID_INPUT', 'Enter a valid IPv4 or IPv6 address.', 400);
   const out = await lookupIp(ip.toLowerCase(), { cf: self ? request.cf : undefined, signal });
   return { ...out, self };
-}, { name: 'ip', cacheSeconds: 0, limit: 30 });
+}, endpointOptions('ip'));

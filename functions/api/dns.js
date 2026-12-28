@@ -1,4 +1,5 @@
 import { createEndpoint } from '../../src/core/response.js';
+import { endpointOptions } from '../../src/core/api-spec.js';
 import { AppError } from '../../src/core/error-handler.js';
 import { DNS_TYPES, DNS_TYPE_LIST, DEFAULT_PROVIDER, DOH_PROVIDERS, LIMITS } from '../../src/core/constants.js';
 import { normalizeHostname, ipVersion } from '../../src/core/validators.js';
@@ -26,4 +27,4 @@ export const onRequest = createEndpoint(async ({ params }) => {
   }
   const out = await lookupDns({ name, types, provider });
   return { query: { name, input: rawName.trim(), types, provider }, ...out };
-}, { name: 'dns', cacheSeconds: 15 });
+}, endpointOptions('dns'));

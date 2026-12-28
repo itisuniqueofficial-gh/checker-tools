@@ -1,4 +1,5 @@
 import { createEndpoint } from '../../src/core/response.js';
+import { endpointOptions } from '../../src/core/api-spec.js';
 import { AppError } from '../../src/core/error-handler.js';
 import { DEFAULT_PROVIDER, DOH_PROVIDERS } from '../../src/core/constants.js';
 import { normalizeHostname } from '../../src/core/validators.js';
@@ -19,4 +20,4 @@ export const onRequest = createEndpoint(async ({ params }) => {
     addresses: [...addr.a.answers, ...addr.aaaa.answers].filter((r) => r.type === 'A' || r.type === 'AAAA').map((r) => ({ type: r.type, ip: r.value, ttl: r.ttl })),
     error: failed ? `${failed.resolver}: ${failed.error || failed.status}` : undefined,
   };
-}, { name: 'cname', cacheSeconds: 15 });
+}, endpointOptions('cname'));

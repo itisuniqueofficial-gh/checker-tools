@@ -4,7 +4,7 @@ import { apiGet } from '../../core/api-client.js';
 import { AppError } from '../../core/error-handler.js';
 import { h, icon } from '../../core/dom.js';
 import { emptyState, errorState, loadingState } from '../../components/loading.js';
-import { copyText } from '../../components/notifications.js';
+import { announce, copyText } from '../../components/notifications.js';
 import '../../components/navigation.js';
 
 function readValues(form) {
@@ -47,6 +47,12 @@ export function mountTool(cfg) {
   const showFormError = (msg) => {
     formError.textContent = msg || '';
     formError.hidden = !msg;
+    for (const el of form.querySelectorAll('[aria-invalid]')) el.removeAttribute('aria-invalid');
+    if (!msg) return;
+    // Point assistive tech at the field that failed validation.
+    const field = /record type/i.test(msg) ? form.querySelector('input[type=checkbox]') : form.querySelector('input[type=text], input[type=url], input[type=number]');
+    field?.setAttribute('aria-invalid', 'true');
+    field?.focus();
   };
   const busy = (on) => {
     submit.disabled = on;
@@ -59,11 +65,7 @@ export function mountTool(cfg) {
     const values = readValues(form);
     const problem = cfg.validate(values);
     showFormError(problem);
-    if (problem) {
-      const first = form.querySelector('input:not([type=checkbox]), select');
-      first?.focus();
-      return;
-    }
+    if (problem) return;
     controller = new AbortController();
     busy(true);
     setState('loading', loadingState(cfg.loadingText));
@@ -72,14 +74,15 @@ export function mountTool(cfg) {
       const data = await apiGet(path, params, { signal: controller.signal });
       const text = cfg.toText(data);
       const tools = h('div', { class: 'result-tools' },
-        h('button', { type: 'button', class: 'btn small', onclick: () => copyText(text, 'Results copied') }, icon('fa-copy'), h('span', {}, 'Copy results')),
-        h('button', { type: 'button', class: 'btn small', onclick: () => copyText(JSON.stringify(data, null, 2), 'JSON copied') }, icon('fa-code'), h('span', {}, 'Copy JSON')));
+        h('button', { type: 'button', class: 'btn small', onclick: () => copyText(text, 'Results copied') }, icon('copy'), h('span', {}, 'Copy results')),
+        h('button', { type: 'button', class: 'btn small', onclick: () => copyText(JSON.stringify(data, null, 2), 'JSON copied') }, icon('code'), h('span', {}, 'Copy JSON')));
       setState('result', tools, cfg.render(data, values));
       const share = new URLSearchParams();
       for (const [k, v] of Object.entries(values)) if (typeof v === 'string' && v) share.set(k, v);
       history.replaceState(null, '', `${window.location.pathname}?${share}`);
       results.setAttribute('tabindex', '-1');
       results.focus({ preventScroll: false });
+      announce(`Results ready: ${results.querySelectorAll('.result-block').length} section(s) shown below.`);
     } catch (err) {
       if (err?.name === 'AbortError') {
         setState('empty', emptyState('Request cancelled.'));
@@ -95,6 +98,7 @@ export function mountTool(cfg) {
     }
   }
 
+  form.addEventListener('input', () => form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid')));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     run();
@@ -104,6 +108,7 @@ export function mountTool(cfg) {
     controller?.abort();
     showFormError('');
     setState('empty', initialEmpty.cloneNode(true));
+    announce('Form cleared.');
     history.replaceState(null, '', window.location.pathname);
     // let the browser restore defaults first, then focus
     setTimeout(() => form.querySelector('input:not([type=checkbox])')?.focus(), 0);
