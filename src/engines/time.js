@@ -40,10 +40,13 @@ export function utcMs(year, month, day, hour = 0, minute = 0, second = 0, ms = 0
 export function civilInZone(zone, ms) {
   const t = Math.floor(ms / 1000) * 1000;
   const p = Object.fromEntries(partsFormatter(zone).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
-  const year = p.era === 'B' ? 1 - Number(p.year) : Number(p.year);
+  // Intl writes the era as 'BC' (or 'B' in some locales); years there count 1 BC = year 0.
+  const year = /^B/i.test(p.era) ? 1 - Number(p.year) : Number(p.year);
   const fields = { year, month: Number(p.month), day: Number(p.day), hour: Number(p.hour), minute: Number(p.minute), second: Number(p.second) };
-  const offsetMinutes = Math.round((utcMs(fields.year, fields.month, fields.day, fields.hour, fields.minute, fields.second) - t) / 60000);
-  return { ...fields, ms: ((ms % 1000) + 1000) % 1000, offsetMinutes, weekday: new Date(utcMs(fields.year, fields.month, fields.day)).getUTCDay() };
+  // Whole seconds: before standardised time many zones used local mean time with second-level offsets (New York was -4:56:02 in 1850).
+  const offsetSeconds = Math.round((utcMs(fields.year, fields.month, fields.day, fields.hour, fields.minute, fields.second) - t) / 1000);
+  const offsetMinutes = Math.round(offsetSeconds / 60);
+  return { ...fields, ms: ((ms % 1000) + 1000) % 1000, offsetMinutes, offsetSeconds, weekday: new Date(utcMs(fields.year, fields.month, fields.day)).getUTCDay() };
 }
 
 /**
@@ -54,13 +57,13 @@ export function civilInZone(zone, ms) {
 export function zonedToUtc(fields, zone) {
   const wall = utcMs(fields.year, fields.month, fields.day, fields.hour ?? 0, fields.minute ?? 0, fields.second ?? 0, fields.ms ?? 0);
   if (zone === 'UTC') return { ms: wall, gap: false, ambiguous: false };
-  const offsets = new Set([civilInZone(zone, wall - 86400000).offsetMinutes, civilInZone(zone, wall + 86400000).offsetMinutes]);
+  const offsets = new Set([civilInZone(zone, wall - 86400000).offsetSeconds, civilInZone(zone, wall + 86400000).offsetSeconds]);
   const valid = [];
-  for (const o of offsets) { const t = wall - o * 60000; if (civilInZone(zone, t).offsetMinutes === o) valid.push(t); }
+  for (const o of offsets) { const t = wall - o * 1000; if (civilInZone(zone, t).offsetSeconds === o) valid.push(t); }
   if (valid.length === 0) {
     // In a gap: interpret with the offset in force before the jump.
-    const before = civilInZone(zone, wall - 86400000).offsetMinutes;
-    return { ms: wall - before * 60000, gap: true, ambiguous: false };
+    const before = civilInZone(zone, wall - 86400000).offsetSeconds;
+    return { ms: wall - before * 1000, gap: true, ambiguous: false };
   }
   valid.sort((a, b) => a - b);
   return { ms: valid[0], gap: false, ambiguous: valid.length > 1 };
@@ -69,13 +72,20 @@ export function zonedToUtc(fields, zone) {
 const pad = (n, w = 2) => String(Math.abs(n)).padStart(w, '0');
 export const formatOffset = (minutes) => `${minutes < 0 ? '-' : '+'}${pad(Math.trunc(Math.abs(minutes) / 60))}:${pad(Math.abs(minutes) % 60)}`;
 
+/** "+05:30", or "-04:56:02" when the offset has a seconds part (local mean time before the 1880s). */
+export function formatOffsetSeconds(seconds) {
+  const a = Math.abs(seconds);
+  const base = `${seconds < 0 ? '-' : '+'}${pad(Math.trunc(a / 3600))}:${pad(Math.trunc(a / 60) % 60)}`;
+  return a % 60 ? `${base}:${pad(a % 60)}` : base;
+}
+
 /** "2024-03-10 03:30:00 -04:00 (EDT)" */
 export function formatInZone(ms, zone) {
   const c = civilInZone(zone, ms);
   let abbr = '';
   try { abbr = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' }).formatToParts(new Date(ms)).find((x) => x.type === 'timeZoneName')?.value ?? ''; } catch { /* abbreviation is optional */ }
   const year = c.year >= 0 && c.year <= 9999 ? pad(c.year, 4) : String(c.year);
-  return `${year}-${pad(c.month)}-${pad(c.day)} ${pad(c.hour)}:${pad(c.minute)}:${pad(c.second)}${c.ms ? `.${pad(c.ms, 3)}` : ''} ${formatOffset(c.offsetMinutes)}${abbr ? ` (${abbr})` : ''}`;
+  return `${year}-${pad(c.month)}-${pad(c.day)} ${pad(c.hour)}:${pad(c.minute)}:${pad(c.second)}${c.ms ? `.${pad(c.ms, 3)}` : ''} ${formatOffsetSeconds(c.offsetSeconds)}${abbr ? ` (${abbr})` : ''}`;
 }
 
 /** RFC 2822 date in UTC: "Tue, 15 Nov 1994 08:12:31 +0000". */
@@ -124,7 +134,20 @@ const ISO_RE = /^([+-]?\d{4,6})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2}
 const RFC_RE = /^(?:([A-Za-z]{3}),\s*)?(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{2,4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(UT|GMT|Z|[ECMP][SD]T|[+-]\d{4})?$/i;
 const RFC_ZONES = { UT: 0, GMT: 0, Z: 0, EST: -300, EDT: -240, CST: -360, CDT: -300, MST: -420, MDT: -360, PST: -480, PDT: -420 };
 
-const daysIn = (y, m) => new Date(utcMs(y, m + 1, 0)).getUTCDate();
+// Arithmetic, not Date: Date returns NaN near the ends of its range, which made day validation pass by accident.
+const daysIn = (y, m) => (m === 2 ? (isLeapYear(y) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31);
+
+/** Offset in minutes from "+05:30", "+0530" or "-08"; null when hours exceed 23 or minutes exceed 59. */
+function parseOffset(text) {
+  const digits = text.replace(':', '').slice(1);
+  const hours = Number(digits.slice(0, 2));
+  const minutes = Number(digits.slice(2, 4) || 0);
+  if (hours > 23 || minutes > 59) return null;
+  return (text.startsWith('-') ? -1 : 1) * (hours * 60 + minutes);
+}
+
+const OFFSET_ERROR = 'The UTC offset is not valid: hours must be 00 to 23 and minutes 00 to 59.';
+const RANGE_ERROR = 'That instant is outside the range a date can represent (about ±275,000 years).';
 
 function validateParts(y, mo, d, h, mi, s) {
   if (mo < 1 || mo > 12) return 'The month must be 01 to 12.';
@@ -183,7 +206,8 @@ export function parseInstant(raw, { unit = 'auto', zone = 'UTC', nowMs }) {
     if (fr && fr.length > 3) notes.push('Fractional seconds beyond milliseconds were dropped.');
     let ms;
     if (zs) {
-      const off = /^[Zz]$/.test(zs) ? 0 : (zs.startsWith('-') ? -1 : 1) * (Number(zs.slice(1, 3)) * 60 + Number(zs.replace(':', '').slice(3, 5) || 0));
+      const off = /^[Zz]$/.test(zs) ? 0 : parseOffset(zs);
+      if (off === null) return { ok: false, error: OFFSET_ERROR };
       ms = utcMs(y, mo, d, h, mi, s, msPart) - off * 60000;
     } else if (hs === undefined) {
       // A date alone has no zone ambiguity worth guessing at: ISO 8601 date-only forms mean midnight UTC in JavaScript.
@@ -196,7 +220,7 @@ export function parseInstant(raw, { unit = 'auto', zone = 'UTC', nowMs }) {
       if (z.gap) notes.push(`That local time does not exist in ${zone} (daylight-saving gap); it was moved forward.`);
       if (z.ambiguous) notes.push(`That local time occurs twice in ${zone} (daylight-saving overlap); the first occurrence was used.`);
     }
-    if (Math.abs(ms) > MAX_MS) return { ok: false, error: 'That instant is outside the range a date can represent.' };
+    if (!Number.isFinite(ms) || Math.abs(ms) > MAX_MS) return { ok: false, error: RANGE_ERROR };
     return { ok: true, ms, kind: 'ISO 8601', notes };
   }
   const rfc = RFC_RE.exec(text);
@@ -210,9 +234,12 @@ export function parseInstant(raw, { unit = 'auto', zone = 'UTC', nowMs }) {
     const bad = validateParts(y, mo, Number(ds), Number(hs), Number(mis), Number(ss ?? 0));
     if (bad) return { ok: false, error: bad };
     let off = 0;
-    if (zs) off = /^[+-]/.test(zs) ? (zs[0] === '-' ? -1 : 1) * (Number(zs.slice(1, 3)) * 60 + Number(zs.slice(3, 5))) : RFC_ZONES[zs.toUpperCase()];
-    else notes.push('No time zone given, so UTC was assumed.');
+    if (zs) {
+      off = /^[+-]/.test(zs) ? parseOffset(zs) : RFC_ZONES[zs.toUpperCase()];
+      if (off === null) return { ok: false, error: OFFSET_ERROR };
+    } else notes.push('No time zone given, so UTC was assumed.');
     const ms = utcMs(y, mo, Number(ds), Number(hs), Number(mis), Number(ss ?? 0)) - off * 60000;
+    if (!Number.isFinite(ms) || Math.abs(ms) > MAX_MS) return { ok: false, error: RANGE_ERROR };
     if (wd && DAYS[new Date(utcMs(y, mo, Number(ds))).getUTCDay()].toLowerCase() !== wd.toLowerCase()) notes.push(`The weekday "${wd}" does not match the date (it is a ${DAYS[new Date(utcMs(y, mo, Number(ds))).getUTCDay()]}).`);
     return { ok: true, ms, kind: 'RFC 2822', notes };
   }

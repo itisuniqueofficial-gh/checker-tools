@@ -55,6 +55,7 @@ mountTool({
       block('Events', m.events.length ? resultsTable([{ key: 'action', label: 'Event' }, { key: 'date', label: 'Date', nowrap: true, render: (e) => formatDate(e.date) }], m.events) : h('p', {}, 'No events were published.')),
       m.notices.length ? block('Notices', h('div', {}, m.notices.map((n) => h('p', {}, h('strong', {}, n.title || 'Notice'), n.description ? `: ${n.description}` : '')))) : null,
       block('Sources', kvList([
+        ['Name queried', d.queried && d.queried !== d.domain ? `${d.queried} (the registry has no record for ${d.domain}; the registrable parent was queried instead)` : undefined],
         ['IANA bootstrap', `${d.sources.bootstrap.url} (cache: ${d.sources.bootstrap.cache}${d.sources.bootstrap.publication ? `, published ${d.sources.bootstrap.publication}` : ''})`],
         [`Registry (.${d.sources.registry.tld})`, d.sources.registry.url],
         ['Registrar', d.sources.registrar?.url],

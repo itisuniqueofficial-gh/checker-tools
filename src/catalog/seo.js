@@ -58,7 +58,7 @@ export const SEO_TOOLS = [
     summary: 'Validate hreflang codes, self-reference and return links between alternates.',
     description: 'Check hreflang annotations in HTML and HTTP headers: language codes, duplicates, x-default, self-reference and reciprocal return links.',
     fields: [PAGE(), UA()], example: { url: 'https://www.cloudflare.com/' }, expect: /hreflang/i, limit: 8,
-    about: 'Reads alternate-language links from the page and the Link header, validates the codes and requests up to six alternates to confirm each links back to the page.',
+    about: 'Reads alternate-language links from the page and the Link header, checks the codes against the ISO 639-1, ISO 15924 and ISO 3166-1 code lists of the runtime (ICU data), and requests up to six alternates to confirm each links back to the page.',
     limits: ['hreflang declared in XML sitemaps is not checked.', 'At most six alternates are requested for return-link verification.', 'Annotations added by JavaScript are not seen.'],
     related: ['canonical-url-checker', 'meta-tag-checker', 'xml-sitemap-validator'],
   },
@@ -105,7 +105,7 @@ export const SEO_TOOLS = [
     fields: [PAGE(), F.number('offset', 'Start at image', { min: 0, max: 5000, default: 0, hint: 'Use the value shown in the result to continue a long list.' }), UA()],
     example: { url: 'https://www.cloudflare.com/' }, expect: /image/i, limit: 8,
     about: 'Collects unique image URLs (src, or the first srcset candidate) and requests each with HEAD, falling back to GET.',
-    limits: ['At most 40 images per run because each is a real upstream request.', 'Lazy-loaded images that use data-src are not evaluated.', 'Servers that block automated requests cannot be judged.'],
+    limits: ['At most 40 images per run because each is a real upstream request; images on many different hosts use more of the per-run upstream budget (two DNS lookups per new host), so such pages stop earlier.', 'Lazy-loaded images that use data-src are not evaluated.', 'Servers that block automated requests cannot be judged.'],
     related: ['image-alt-checker', 'broken-link-checker', 'website-response-checker'],
   },
   {

@@ -22,6 +22,8 @@ export default async function run({ token, key = '' }, { now = Date.now() } = {}
 
   // Signature handling: never claim verification without a key.
   let verification;
+  // Line breaks at the end are removed because pasting a secret or PEM usually adds one. A shared secret that really ends
+  // in a newline therefore cannot be verified here (the key field says so).
   const secret = key.replace(/[\r\n]+$/, '');
   if (secret.trim()) verification = await verifyJwt(d, secret);
   const signatureRows = [['Algorithm (alg)', show(alg ?? '(missing)')], ['Signature length', `${d.signature.length} bytes`]];

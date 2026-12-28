@@ -169,7 +169,7 @@ export const TOOL_NOTES = {
   },
   rdap: {
     about: 'RDAP is the modern replacement for WHOIS. The authoritative server for the TLD is read from the IANA bootstrap registry. For thin registries such as .com, the registrar\'s own RDAP server is queried as well, and each value is labelled with its source.',
-    limits: ['Not every TLD publishes RDAP. Country-code TLDs such as .io are often missing from the IANA registry.', 'Personal data is frequently redacted by registrars. Redacted values are shown as published and never filled in.', 'Registries rate limit requests; a rate-limit response is shown as such.'],
+    limits: ['Not every TLD publishes RDAP. Country-code TLDs such as .io are often missing from the IANA registry.', 'Personal data is frequently redacted by registrars. Redacted values are shown as published and never filled in.', 'Registries rate limit requests; a rate-limit response is shown as such.', 'A name the registry does not know is retried with parent names down to two labels (www.example.com becomes example.com); the result shows which name was queried. There is no public-suffix list, so under suffixes such as co.uk the queried name may not be the registrable domain.'],
   },
   records: {
     about: 'Shows every common record type for a hostname in one table. It uses the same DNS engine as the DNS Checker.',
@@ -185,7 +185,7 @@ export const TOOL_NOTES = {
   },
   ssl: {
     about: 'Opens a TLS connection and reads the certificate chain the server sends during a TLS 1.2 handshake. Subject, issuer, validity, SANs and key details are parsed from the certificate itself.',
-    limits: ['Only TLS 1.2 is probed. Servers that accept TLS 1.3 only cannot be inspected.', 'Cloudflare Workers cannot open sockets to Cloudflare\'s own network, so sites proxied by Cloudflare usually fail here.', 'Signatures and revocation are not verified by this tool. "Platform trust" reports whether the Cloudflare runtime accepted the chain on an HTTPS request.', 'Allowed ports: 443, 8443, 465, 993, 995, 636, 853.'],
+    limits: ['Only TLS 1.2 is probed. Servers that accept TLS 1.3 only cannot be inspected.', 'Cloudflare Workers cannot open sockets to Cloudflare\'s own network, so sites proxied by Cloudflare usually fail here.', 'Signatures and revocation are not verified by this tool. "Platform trust" reports whether the Cloudflare runtime accepted the chain on an HTTPS request.', 'Allowed ports: 443, 8443, 465, 993, 995, 636, 853.', 'A certificate must name the host in a subject alternative name (SAN); the Common Name alone is not accepted, as in browsers. IP addresses are matched against IP SANs by value.'],
   },
   nameservers: {
     about: 'Reads NS and SOA records through the chosen resolver, resolves each nameserver\'s IPv4 and IPv6 addresses, and compares the result with the delegation the registry publishes through RDAP.',
@@ -201,6 +201,6 @@ export const TOOL_NOTES = {
   },
   propagation: {
     about: 'Sends the same query to five independent public DNS resolvers (Cloudflare, Google, AdGuard, NextDNS, DNS.SB) and compares their answers.',
-    limits: ['This measures resolver agreement, not geographic propagation. All queries originate from Cloudflare\'s network, and resolver locations are not verified, so none are shown.', 'Differences usually reflect cache expiry (TTL), not a failed update.'],
+    limits: ['This measures resolver agreement, not geographic propagation. All queries originate from Cloudflare\'s network, and resolver locations are not verified, so none are shown.', 'Differences usually reflect cache expiry (TTL), not a failed update.', 'Agreement needs at least two answering resolvers; one answer alone is not reported as agreement, and a tie has no majority.'],
   },
 };

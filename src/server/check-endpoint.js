@@ -11,6 +11,8 @@ import { HANDLERS } from './index.js';
 const CHECK_TIMEOUT_MS = 25000;
 const GLOBAL_PER_MINUTE = 90;
 const deduper = new Deduper();
+const CRAWLER_UAS = new Set(['googlebot', 'googlebotMobile', 'bingbot']);
+export const CRAWLER_UA_NOTE = 'The crawler user agent was sent from Cloudflare\'s network, not from the crawler\'s own addresses. Sites that verify crawlers by IP or reverse DNS can answer the real crawler differently.';
 
 function resolveOptions(context) {
   const id = context.params?.id;
@@ -35,6 +37,8 @@ export const onCheckRequest = createEndpoint(async ({ params, request, env, sign
     const ctx = createContext({ request, env, signal: deadline, values: parsed.values, connect: context.connect });
     const timeout = new Promise((_, reject) => deadline.addEventListener('abort', () => reject(new AppError('CHECK_TIMEOUT', `The check did not finish within ${CHECK_TIMEOUT_MS / 1000} seconds.`, 504)), { once: true }));
     const report = await Promise.race([HANDLERS[tool.id](parsed.values, ctx), timeout]);
+    // A crawler user agent changes only the header: the request still comes from Cloudflare's network, not the crawler's.
+    if (CRAWLER_UAS.has(parsed.values.ua) && !(report.notes || []).some((n) => /come from Cloudflare|from Cloudflare's network/.test(n))) report.notes = [...(report.notes || []), CRAWLER_UA_NOTE];
     return {
       tool: tool.id,
       ...report,

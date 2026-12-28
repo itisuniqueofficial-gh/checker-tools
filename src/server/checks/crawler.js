@@ -9,7 +9,7 @@ import { groupFor, isAllowed, parseRobots, ROBOTS_MAX_BYTES } from '../../engine
 import { extractJsonLd, validateJsonLd } from '../../engines/schema.js';
 import { formatBytes } from '../../core/formatters.js';
 import { USER_AGENTS } from '../../core/user-agents.js';
-import { chainSection, connectionFailureReport, http, loadPage, notHtmlReport, pluralize, probeMany, trimTo } from '../helpers.js';
+import { chainErrorFinding, chainSection, connectionFailureReport, http, isRedirectFailure, loadPage, notHtmlReport, pluralize, probeMany, trimTo } from '../helpers.js';
 
 const worst = (fs) => (fs.some((f) => ['critical', 'high'].includes(f.severity)) ? 'fail' : fs.some((f) => ['medium', 'low'].includes(f.severity)) ? 'warn' : 'pass');
 
@@ -18,8 +18,13 @@ async function fetchRobots(url, ctx, ua) {
   const robotsUrl = `${origin}/robots.txt`;
   const t = await http(robotsUrl, ctx, { ua, readBody: { maxBytes: ROBOTS_MAX_BYTES + 50000 } });
   const ok = t.status === 200 && Boolean(t.body) && !/^\s*<(!doctype|html)/i.test(t.body.text);
-  // RFC 9309: 4xx means "no robots.txt, everything allowed"; 5xx or unreachable means "assume disallow all" for a while.
-  const state = ok ? 'present' : t.status && t.status >= 400 && t.status < 500 ? 'absent' : t.status && t.status < 400 ? 'invalid' : 'unreachable';
+  // RFC 9309 section 2.3.1: 4xx means "no robots.txt, everything allowed"; 5xx or an unreachable server means crawlers assume
+  // complete disallow. A 200 that is not a robots file (an HTML page) or a redirect chain that never ends contains no rules, so
+  // crawlers parse nothing and everything is allowed; that case is reported as "invalid" with a finding.
+  const state = ok ? 'present'
+    : !t.status ? 'unreachable'
+      : t.status >= 500 ? 'server-error'
+        : t.status >= 400 ? 'absent' : 'invalid';
   return { robotsUrl, trace: t, state, parsed: ok ? parseRobots(t.body.text) : parseRobots(''), text: ok ? t.body.text : '' };
 }
 
@@ -31,13 +36,18 @@ async function aiCrawlerChecker(v, ctx) {
   if (r.state === 'unreachable') return connectionFailureReport(r.trace, r.robotsUrl);
   const path = v.path ? (v.path.startsWith('/') ? v.path : `/${v.path}`) : pathOf(v.url);
   const rows = AI_BOTS.map((b) => {
-    const res = r.state === 'present' ? isAllowed(r.parsed, b.product.toLowerCase(), path) : { allowed: r.state === 'absent', rule: null, agent: null };
+    if (r.state !== 'present') {
+      const via = { absent: `robots.txt returned HTTP ${r.trace.status}: no rules, everything allowed`, invalid: 'robots.txt is not a robots file: no rules, everything allowed', 'server-error': `robots.txt returned HTTP ${r.trace.status}: crawlers assume everything is disallowed` }[r.state];
+      return { ...b, allowed: r.state !== 'server-error', rule: null, via };
+    }
+    const res = isAllowed(r.parsed, b.product.toLowerCase(), path);
     const named = r.parsed.groups.some((g) => g.agents.includes(b.product.toLowerCase()));
     return { ...b, allowed: res.allowed, rule: res.rule, via: named ? 'Named group' : res.agent === '*' ? 'Default (*) group' : 'No group: allowed by default' };
   });
   const blocked = rows.filter((x) => !x.allowed);
   const findings = [];
-  if (r.state === 'invalid') findings.push(finding('medium', 'robots.txt did not return a usable file', { evidence: `${r.robotsUrl} → HTTP ${r.trace.status}${r.trace.contentType ? ` (${r.trace.contentType})` : ''}`, remediation: 'Serve robots.txt as text/plain with status 200.' }));
+  if (r.state === 'invalid') findings.push(finding('medium', 'robots.txt did not return a usable file', { evidence: `${r.robotsUrl} → HTTP ${r.trace.status}${r.trace.contentType ? ` (${r.trace.contentType})` : ''}${r.trace.error ? `: ${r.trace.error.message}` : ''}. Crawlers find no rules in it, so they treat everything as allowed.`, remediation: 'Serve robots.txt as text/plain with status 200, or return 404 if you have no rules.' }));
+  if (r.state === 'server-error') findings.push(finding('high', `robots.txt returned HTTP ${r.trace.status}`, { evidence: `${r.robotsUrl} → HTTP ${r.trace.status}. RFC 9309 tells crawlers to assume complete disallow while robots.txt answers with a server error (Google does so for up to 30 days, then may use a cached copy).`, remediation: 'Fix the server error so robots.txt answers 200 (or 404 if there are no rules).' }));
   const training = blocked.filter((b) => b.purpose === 'training');
   const search = blocked.filter((b) => b.purpose === 'search' || b.purpose === 'user');
   if (blocked.length === rows.length) findings.push(finding('info', 'Every listed AI crawler is blocked for this path', { evidence: `${blocked.length} of ${rows.length}`, remediation: 'If you want to appear in AI search answers, allow the search and user-fetch crawlers while blocking training ones.' }));
@@ -55,7 +65,8 @@ async function aiCrawlerChecker(v, ctx) {
 async function robotsAiRulesChecker(v, ctx) {
   const r = await fetchRobots(v.url, ctx, 'default');
   if (r.state === 'unreachable') return connectionFailureReport(r.trace, r.robotsUrl);
-  if (r.state !== 'present') return makeReport({ status: 'info', target: r.robotsUrl, headline: r.state === 'absent' ? 'No robots.txt: no AI-specific rules exist.' : 'robots.txt is not usable.', findings: [finding('info', r.state === 'absent' ? 'No robots.txt' : 'robots.txt is not a text file', { evidence: `${r.robotsUrl} → HTTP ${r.trace.status}`, remediation: 'Create /robots.txt with a group per AI crawler you want to allow or disallow.' })] });
+  if (r.state === 'server-error') return makeReport({ status: 'fail', target: r.robotsUrl, headline: `robots.txt returned HTTP ${r.trace.status}, so crawlers assume everything is disallowed.`, findings: [finding('high', `robots.txt returned HTTP ${r.trace.status}`, { evidence: `${r.robotsUrl} → HTTP ${r.trace.status}. RFC 9309 tells crawlers to assume complete disallow while robots.txt answers with a server error.`, remediation: 'Fix the server error so robots.txt answers 200 (or 404 if there are no rules).' })], sections: [chainSection(r.trace.chain)] });
+  if (r.state !== 'present') return makeReport({ status: r.state === 'absent' ? 'info' : 'warn', target: r.robotsUrl, headline: r.state === 'absent' ? 'No robots.txt: no AI-specific rules exist.' : 'robots.txt is not usable, so crawlers find no rules in it.', findings: [finding(r.state === 'absent' ? 'info' : 'medium', r.state === 'absent' ? 'No robots.txt' : 'robots.txt is not a robots file', { evidence: `${r.robotsUrl} → HTTP ${r.trace.status}${r.trace.contentType ? ` (${r.trace.contentType})` : ''}${r.trace.error ? `: ${r.trace.error.message}` : ''}`, remediation: 'Create /robots.txt (text/plain, HTTP 200) with a group per AI crawler you want to allow or disallow.' })], sections: [chainSection(r.trace.chain)] });
   const p = r.parsed;
   const findings = [];
   const tokens = new Set(AI_BOTS.map((b) => b.product.toLowerCase()));
@@ -132,14 +143,17 @@ async function llmsTxtChecker(v, ctx) {
   // verify a sample of the links really resolve
   const sample = links.filter((l) => /^https?:\/\//i.test(l.url)).slice(0, 8).map((l) => ({ url: l.url }));
   const { results } = sample.length ? await probeMany(sample, ctx) : { results: [] };
-  for (const r of results.filter((x) => !x.status || x.status >= 400)) findings.push(finding('medium', r.status ? `Listed link returns HTTP ${r.status}` : 'Listed link is unreachable', { evidence: r.url, remediation: 'Fix or remove the link.' }));
+  for (const r of results.filter((x) => !x.status || x.status >= 400)) {
+    const refused = r.category === 'BLOCKED';
+    findings.push(finding(refused ? 'low' : 'medium', refused ? 'Listed link is not a public URL' : r.status ? `Listed link returns HTTP ${r.status}` : 'Listed link is unreachable', { evidence: r.status ? r.url : `${r.url}: ${r.error}`, remediation: refused ? 'Models and their tools fetch links from the public internet. Use public URLs.' : 'Fix or remove the link.' }));
+  }
   return makeReport({
     status: findings.length ? worst(findings) : 'pass', target: url, findings,
     headline: h1 ? `llms.txt found: “${h1[1]}”, ${pluralize(sections.length, 'section')}, ${pluralize(links.length, 'link')}.` : 'llms.txt found but it does not follow the expected format.',
     sections: [kvSection('File', [['URL', url, true], ['Size', formatBytes(t.body.bytes)], ['Content-Type', type], ['Title (H1)', h1?.[1]], ['Summary', quote ? quote.replace(/^>\s*/, '') : undefined], ['llms-full.txt', full?.status === 200 ? 'Present' : full ? `Not found (HTTP ${full.status ?? 'no response'})` : undefined]]),
       tableSection('Links by section', [{ key: 'section', label: 'Section' }, { key: 'title', label: 'Title' }, { key: 'url', label: 'URL', mono: true }, { key: 'status', label: 'Status', nowrap: true }],
-        sections.flatMap((s) => s.links.map((l) => ({ section: s.name, title: l.title, url: l.url, status: results.find((r) => r.url === l.url)?.status ?? 'Not checked' }))))],
-    notes: [proposal, `The first ${sample.length} absolute links were requested to confirm they resolve.`],
+        sections.flatMap((s) => s.links.map((l) => ({ section: s.name, title: l.title, url: l.url, status: ((r) => (r ? r.status ?? r.category : 'Not checked'))(results.find((r) => r.url === l.url)) }))))],
+    notes: [proposal, `${pluralize(results.length, 'absolute link')} of the first ${sample.length} were requested to confirm they resolve${results.length < sample.length ? ' (the rest did not fit in the per-request upstream budget)' : ''}.`],
   });
 }
 
@@ -202,6 +216,9 @@ function indexabilityFindings(a) {
   const f = [];
   const blockers = [];
   if (trace.status >= 400) { f.push(finding(trace.status >= 500 ? 'critical' : 'high', `HTTP ${trace.status}`, { evidence: trace.finalUrl, remediation: 'Pages must answer 200 to be indexed. Fix the error or serve the correct content.' })); blockers.push(`HTTP ${trace.status}`); }
+  const chainProblem = chainErrorFinding(trace);
+  if (chainProblem) f.push(chainProblem);
+  if (isRedirectFailure(trace)) blockers.push(trace.error.category === 'REDIRECT_LOOP' ? 'redirect loop' : 'redirect chain never reaches a page');
   if (trace.redirectCount > 0) f.push(finding(trace.redirectCount > 2 ? 'medium' : 'info', `${pluralize(trace.redirectCount, 'redirect')} before the final URL`, { evidence: `${trace.chain[0].url} → ${trace.finalUrl}`, remediation: 'The final URL is what gets indexed. Link to it directly.' }));
   if (!rb.allowed) { f.push(finding('high', `robots.txt blocks ${a.label} from this URL`, { evidence: rb.rule ? `${rb.rule.type === 'allow' ? 'Allow' : 'Disallow'}: ${rb.rule.pattern} (line ${rb.rule.line})` : `robots.txt is ${robots.state}; crawlers assume the whole site is disallowed.`, remediation: 'Remove the Disallow rule if the page should be crawled. A blocked page cannot be crawled, so its noindex or canonical cannot be seen.' })); blockers.push('robots.txt'); }
   if (robots.state === 'unreachable' || (robots.trace.status >= 500)) f.push(finding('medium', 'robots.txt could not be fetched', { evidence: robots.trace.error?.message || `HTTP ${robots.trace.status}`, remediation: 'Crawlers pause crawling when robots.txt returns a server error.' }));
@@ -210,7 +227,7 @@ function indexabilityFindings(a) {
   if (dir.nosnippet) f.push(finding('low', 'nosnippet directive', { evidence: 'No text snippet will be shown.', remediation: 'Remove if you want snippets in results.' }));
   if (canonical && canonical.toString().replace(/#.*/, '') !== trace.finalUrl.replace(/#.*/, '')) f.push(finding('medium', 'Canonical points to a different URL', { evidence: `${trace.finalUrl} → ${canonical}`, remediation: 'Search engines will usually index the canonical instead of this URL. Make it self-referencing if this page should be indexed.' }));
   if (loaded.page && !loaded.page.title) f.push(finding('low', 'No <title>', { evidence: 'Page has no title.', remediation: 'Add a descriptive title.' }));
-  if (loaded.page && /^(404|page not found|not found)\b|\b(404|not found)\s*$/i.test(loaded.page.title || '') && trace.status === 200) { f.push(finding('medium', 'Looks like a soft 404', { evidence: `HTTP 200 with title "${loaded.page.title}".`, remediation: 'Return a real 404 status for missing pages.' })); blockers.push('soft 404'); }
+  if (loaded.page && /^(404|page not found|not found)\b|\b(404|not found)\s*$/i.test(loaded.page.title || '') && trace.status === 200) { f.push(finding('medium', 'The title suggests a missing page (possible soft 404)', { evidence: `HTTP 200 with title "${loaded.page.title}". This is a heuristic from the title only; search engines decide soft 404s from the content.`, remediation: 'If the page really is missing, return a 404 or 410 status.' })); }
   if (trace.status === 200 && !loaded.isHtml) f.push(finding('info', `Not an HTML page (${trace.contentType})`, { evidence: trace.contentType || 'no content type', remediation: 'Non-HTML files can be indexed, but meta tags do not apply.' }));
   return { findings: f, blockers };
 }
@@ -248,11 +265,11 @@ async function botAccess(v, ctx, { name, token, metaName, uaKey, extraUa }) {
   const all = [...findings, ...diff];
   return makeReport({
     status: blockers.length || all.some((f) => f.severity === 'high') ? 'fail' : all.some((f) => ['medium', 'low'].includes(f.severity)) ? 'warn' : 'pass', target: bot.trace.finalUrl, findings: all,
-    headline: blockers.length ? `${name} would not index this URL: ${blockers.join(', ')}.` : bot.trace.status === 200 ? `${name} user agent receives HTTP ${bot.trace.status}; robots.txt ${bot.robots.state === 'present' ? (bot.rb.allowed ? 'allows' : 'blocks') : 'has no rules for'} it.` : `${name} user agent receives HTTP ${bot.trace.status}.`,
+    headline: blockers.length ? `${name} would not index this URL: ${blockers.join(', ')}.` : bot.trace.status === 200 ? `${name} user agent receives HTTP ${bot.trace.status}; robots.txt ${bot.robots.state === 'present' ? (bot.rb.allowed ? 'allows' : 'blocks') : bot.rb.allowed ? 'has no rules for' : 'is failing, so crawlers assume it blocks'} it.` : `${name} user agent receives HTTP ${bot.trace.status}.`,
     sections: [tableSection('Same URL, different user agents', [{ key: 'agent', label: 'User agent' }, { key: 'status', label: 'Status', nowrap: true }, { key: 'time', label: 'Time to headers', nowrap: true }, { key: 'size', label: 'Body read', nowrap: true }, { key: 'title', label: 'Title' }],
       [{ agent: USER_AGENTS[uaKey].label, status: bot.trace.status, time: `${bot.trace.responseTimeMs} ms`, size: bot.trace.body ? formatBytes(bot.trace.body.bytes) : '-', title: bot.loaded.page?.title || '-' },
         ...(b?.status ? [{ agent: 'Desktop browser', status: b.status, time: `${b.responseTimeMs} ms`, size: b.body ? formatBytes(b.body.bytes) : '-', title: browser.page?.title || '-' }] : [])]),
-      kvSection('Crawl rules', [['robots.txt', bot.robots.state === 'present' ? `${bot.robots.parsed.groups.length} group(s)` : bot.robots.state], [`${name} may fetch ${bot.path}`, bot.robots.state === 'present' ? (bot.rb.allowed ? 'Yes' : 'No') : 'Yes (no robots.txt rules)'], ['Robots directives', bot.dir.directives.join(', ') || 'None'], ...(extraUa ? [extraUa] : [])]), chainSection(bot.trace.chain)],
+      kvSection('Crawl rules', [['robots.txt', bot.robots.state === 'present' ? `${bot.robots.parsed.groups.length} group(s)` : bot.robots.state], [`${name} may fetch ${bot.path}`, bot.robots.state === 'present' ? (bot.rb.allowed ? 'Yes' : 'No') : bot.rb.allowed ? 'Yes (no robots.txt rules)' : `No (robots.txt ${bot.robots.state}: crawlers assume disallow)`], ['Robots directives', bot.dir.directives.join(', ') || 'None'], ...(extraUa ? [extraUa] : [])]), chainSection(bot.trace.chain)],
     notes: [`Requests use ${name}'s documented user-agent string, but they come from Cloudflare, not ${name}'s network. Sites that verify real crawlers by IP address or reverse DNS will treat them as impostors, and sites that allow the user agent will serve them as ${name}. This shows what the site returns to that user agent, not what ${name} itself sees. Whether the page is indexed can be confirmed only in the search engine's webmaster tools.`],
   });
 }
@@ -287,16 +304,20 @@ async function metaTagsPreview(v, ctx) {
   else if (!image) findings.push(finding('high', 'og:image is not a valid URL', { evidence: imageRaw, remediation: 'Use an absolute https:// URL.' }));
   else {
     if (image.protocol === 'http:') findings.push(finding('medium', 'og:image uses http://', { evidence: image.toString(), remediation: 'Use https:// so every platform can load it.' }));
-    const r = await http(image.toString(), ctx, { readBody: { maxBytes: 65536 }, headers: { range: 'bytes=0-65535' }, followRedirects: true });
-    if (!r.status || r.status >= 400) findings.push(finding('high', 'Share image is not reachable', { evidence: `${image} → ${r.status ?? r.error?.message}`, remediation: 'Fix the image URL; platforms show no image when it fails to load.' }));
+    // The image URL comes from the page, so a URL this service refuses to request is a per-item result, not a failed check.
+    const r = await http(image.toString(), ctx, { readBody: { maxBytes: 65536 }, headers: { range: 'bytes=0-65535' }, followRedirects: true, soft: true });
+    if (r.error?.category === 'BLOCKED') findings.push(finding('high', 'Share image URL is not public', { evidence: `${image}: ${r.error.message}`, remediation: 'Social platforms fetch the image from the public internet. Use a public https:// URL.' }));
+    else if (!r.status || r.status >= 400) findings.push(finding('high', 'Share image is not reachable', { evidence: `${image} → ${r.status ? `HTTP ${r.status}` : `${r.error?.category}: ${r.error?.message}`}`, remediation: 'Fix the image URL; platforms show no image when it fails to load.' }));
     else {
       const dim = r.body?.bytesRaw ? imageSize(r.body.bytesRaw) : null;
-      imageInfo = { type: r.contentType, size: r.contentLength, dim };
+      // A 206 answer to the range request announces only the part's length; the full size is after the slash in Content-Range.
+      const total = r.status === 206 ? Number(/\/(\d+)\s*$/.exec(r.headerMap['content-range'] || '')?.[1]) || null : r.contentLength;
+      imageInfo = { type: r.contentType, size: total, dim };
       if (r.contentType && !/^image\//i.test(r.contentType)) findings.push(finding('high', 'og:image is not an image', { evidence: r.contentType, remediation: 'Point to a JPEG, PNG or WebP file.' }));
       if (dim?.width && (dim.width < 600 || dim.height < 315)) findings.push(finding('medium', `Share image is small (${dim.width}×${dim.height})`, { evidence: `${dim.width}×${dim.height}`, remediation: 'Use at least 1200×630 pixels; small images are shown as tiny thumbnails or dropped.' }));
       else if (dim?.width && (dim.width < 1200 || dim.height < 630)) findings.push(finding('low', `Share image is ${dim.width}×${dim.height}`, { evidence: 'Below the 1200×630 recommendation.', remediation: 'Use 1200×630 for sharp large cards.' }));
       if (dim?.width && dim.height && Math.abs(dim.width / dim.height - 1.91) > 0.3 && card === 'summary_large_image') findings.push(finding('low', 'Image is not close to 1.91:1', { evidence: `${dim.width}×${dim.height}`, remediation: 'Large cards crop images to about 1.91:1.' }));
-      if (r.contentLength && r.contentLength > 5 * 1024 * 1024) findings.push(finding('medium', `Share image is ${formatBytes(r.contentLength)}`, { evidence: 'Several platforms reject images over 5 MB.', remediation: 'Compress the image.' }));
+      if (total && total > 5 * 1024 * 1024) findings.push(finding('medium', `Share image is ${formatBytes(total)}`, { evidence: 'Several platforms reject images over 5 MB.', remediation: 'Compress the image.' }));
       if (!dim?.width) findings.push(finding('info', 'Image dimensions could not be read', { evidence: `${r.contentType || 'unknown type'}`, remediation: 'SVG and some JPEGs hide their size beyond the first 64 KB; platforms do not accept SVG share images.' }));
     }
   }

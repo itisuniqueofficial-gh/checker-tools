@@ -11,10 +11,26 @@ export class Budget {
   constructor(limit) {
     this.limit = limit;
     this.used = 0;
+    this.reserved = 0;
   }
 
+  /** Units neither spent nor reserved by a running worker. */
   get remaining() {
-    return Math.max(0, this.limit - this.used);
+    return Math.max(0, this.limit - this.used - this.reserved);
+  }
+
+  /**
+   * Set aside `n` units for one piece of work before starting it, so concurrent workers cannot all pass a "remaining" check and
+   * then overspend together. Returns false when the units are not available. Spending (take) draws from the limit as before.
+   */
+  reserve(n) {
+    if (this.used + this.reserved + n > this.limit) return false;
+    this.reserved += n;
+    return true;
+  }
+
+  release(n) {
+    this.reserved = Math.max(0, this.reserved - n);
   }
 
   take(n = 1) {

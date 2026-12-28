@@ -21,7 +21,7 @@ export const WEBSITE_TOOLS = [
     fields: [F.urlOrDomain(), SCOPE, F.number('offset', 'Start at link', { min: 0, max: 5000, default: 0, hint: 'Use the value shown in the result to continue a long list.' }), UA()],
     example: { url: 'https://example.org' }, expect: /link/i, limit: 8, cacheSeconds: 0,
     about: 'Loads one page, collects its unique http(s) links and requests each with HEAD (falling back to GET when HEAD is refused) without following redirects. Redirecting links count as working; 4xx, 5xx and connection failures are listed as broken.',
-    limits: ['Checks one page, not a whole site, and at most 40 links per run because each check is a real upstream request. Use “Start at link” to continue.', 'Servers that refuse automated clients (401, 403, 429) cannot be judged and are listed separately.', 'Links created by JavaScript after page load are not seen.', 'The page is read up to 500 KB.'],
+    limits: ['Checks one page, not a whole site, and at most 40 links per run because each check is a real upstream request. A run has a budget of about 45 upstream requests and each new host also needs two DNS lookups, so pages that link to many different hosts stop earlier (about 14 hosts). Use “Start at link” to continue.', 'Servers that refuse automated clients (401, 403, 429) cannot be judged and are listed separately.', 'Links created by JavaScript after page load are not seen.', 'The page is read up to 500 KB.'],
     related: ['redirect-checker', 'website-response-checker', 'status'],
   },
   {

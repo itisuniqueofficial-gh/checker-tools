@@ -8,7 +8,7 @@ export async function inspectNameservers(name, { provider, fetchFn, resolver, si
   const [ns, soa, rdap] = await Promise.all([
     queryDns({ name, type: 'NS', provider }),
     queryDns({ name, type: 'SOA', provider }),
-    lookupDomain(name, { fetchFn, resolver, signal }).then(
+    lookupDomain(name, { fetchFn, resolver, signal, reduce: false }).then(
       (r) => (r.found
         ? { available: true, nameservers: r.merged.nameservers.map((n) => n.name), glue: r.merged.nameservers.filter((n) => n.ipv4.length || n.ipv6.length), source: r.sources.registry.url, dnssec: r.merged.dnssec }
         : { available: false, reason: 'The registry has no record for this exact name. Delegation data exists only for registered domains.' }),

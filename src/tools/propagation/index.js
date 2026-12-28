@@ -14,7 +14,7 @@ mountTool({
   toText: (d) => [`${d.type} ${d.name}`, ...d.rows.map((r) => `${r.resolver}\t${r.status}\t${r.comparison}\t${valuesOf(r, d.type).join(', ')}`)].join('\n'),
   render: (d) => {
     const s = d.summary;
-    const verdict = !s.answered ? badge('No resolver answered', 'err') : s.consistent ? badge('All answering resolvers agree', 'ok') : badge(`${s.distinctAnswerSets} different answer sets`, 'warn');
+    const verdict = !s.answered ? badge('No resolver answered', 'err') : s.answered === 1 ? badge('Only one resolver answered: nothing to compare', 'warn') : s.consistent ? badge('All answering resolvers agree', 'ok') : badge(`${s.distinctAnswerSets} different answer sets`, 'warn');
     return h('div', {},
       alert('warning', d.disclaimer),
       block(`${d.type} answers for ${d.name}`, resultsTable([

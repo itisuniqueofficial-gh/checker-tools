@@ -4,6 +4,31 @@ import { located } from '../engines/diagnostics.js';
 
 const MAX_JSON_CHARS = 2_000_000;
 
+/**
+ * The core schema with an integer tag that keeps every digit. js-yaml's own integer tag returns a JavaScript number, which
+ * silently rounds anything beyond 2^53 (12345678901234567890 became 12345678901234567000). Here such values become BigInt.
+ */
+function exactIntegerSchema(lib) {
+  const base = lib.intCoreTag;
+  const exact = lib.defineScalarTag('tag:yaml.org,2002:int', {
+    implicit: true,
+    implicitFirstChars: base.implicitFirstChars,
+    checkPattern: base.checkPattern,
+    identify: base.identify,
+    represent: base.represent,
+    resolve: (source, isExplicit) => {
+      const r = base.resolve(source, isExplicit);
+      if (typeof r !== 'number' || Number.isSafeInteger(r)) return r;
+      // BigInt() accepts 0x, 0o and 0b prefixes but not a leading sign, so the sign is handled here.
+      const negative = source.startsWith('-');
+      const digits = source.replace(/^[+-]/, '');
+      return negative ? -BigInt(digits) : BigInt(digits);
+    },
+  });
+  // Later tags win in a schema, so adding the tag replaces the built-in integer tag.
+  return lib.CORE_SCHEMA.withTags(exact);
+}
+
 class ConvertError extends Error {}
 
 /**
@@ -22,7 +47,7 @@ function toJson(value, indent, notes) {
       if (!Number.isFinite(v)) { notes.add(`${v} has no JSON representation and was written as null.`); return 'null'; }
       return emit(JSON.stringify(v));
     }
-    if (typeof v === 'bigint') { notes.add('Integers beyond 2^53 were written as strings to keep every digit.'); return emit(JSON.stringify(v.toString())); }
+    if (typeof v === 'bigint') { notes.add('Integers beyond 2^53 are written in full, with every digit. JSON allows that, but JavaScript\'s JSON.parse would round them to the nearest double; use a parser that supports big integers.'); return emit(v.toString()); }
     if (v instanceof Date) return emit(JSON.stringify(v.toISOString()));
     if (typeof v === 'object') {
       if (path.has(v)) throw new ConvertError('The document contains a recursive alias (a node that contains itself), which JSON cannot express.');
@@ -42,14 +67,14 @@ function toJson(value, indent, notes) {
   return walk(value, 0);
 }
 
-const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'sequence' : v instanceof Date ? 'timestamp' : typeof v === 'object' ? 'mapping' : typeof v);
+const typeOf = (v) => (v === null ? 'null' : typeof v === 'bigint' ? 'integer' : Array.isArray(v) ? 'sequence' : v instanceof Date ? 'timestamp' : typeof v === 'object' ? 'mapping' : typeof v);
 
 export default async function run({ yaml: text, convert = true }) {
   const lib = await loadVendor('js-yaml');
   const docs = [];
   try {
     // The default schema only builds plain data; it has no !!js/function or other code-executing tags.
-    lib.loadAll(text, (d) => docs.push(d));
+    lib.loadAll(text, (d) => docs.push(d), { schema: exactIntegerSchema(lib) });
   } catch (e) {
     if (e?.name !== 'YAMLException' && e?.constructor?.name !== 'YAMLException') throw e;
     const line = e.mark ? e.mark.line + 1 : null;
@@ -57,8 +82,12 @@ export default async function run({ yaml: text, convert = true }) {
     const reason = e.reason || e.message.split('\n')[0];
     const hint = /duplicated mapping key/i.test(reason) ? 'Each key may appear once per mapping. Remove or rename the duplicate (JSON-style last-one-wins is not applied).'
       : /tab/i.test(reason) ? 'YAML indentation must use spaces, never tabs.'
-        : /unknown .*tag/i.test(reason) ? 'Only the standard YAML tags are supported here. Custom and language-specific tags (such as !!js/function) are not loaded, on purpose.'
-          : /deficient indentation|bad indentation/i.test(reason) ? 'Check that sibling keys and list items are indented by the same amount.' : undefined;
+        : /yaml\.org,2002:(?:binary|set|omap|pairs|timestamp)/i.test(reason) ? 'The !!binary, !!set, !!omap, !!pairs and !!timestamp tags are YAML 1.1 types. They are valid YAML, but they are not part of the core schema this tool loads, so documents that use them are reported as invalid here.'
+          : /unknown .*tag.*(?:js|python|ruby|java)/i.test(reason) ? 'Language-specific tags (such as !!js/function or !!python/object) are not loaded, on purpose: they can execute code in other tools.'
+            : /unknown .*tag/i.test(reason) ? 'Custom tags are not loaded here. Remove the tag, or use a parser that knows it.'
+              : /complex keys/i.test(reason) ? 'A key that is itself a list or mapping (the "? [a, b]" form) is valid YAML but cannot be an object key in the data this tool builds. Use a plain text key.'
+                : /maxDepth/i.test(reason) ? 'Collections nested more than 100 levels deep are refused, to protect the page.'
+                  : /deficient indentation|bad indentation/i.test(reason) ? 'Check that sibling keys and list items are indented by the same amount.' : undefined;
     const f = line ? located('high', text, { message: reason, line, column, hint }) : finding('high', reason, { remediation: hint });
     return makeReport({
       status: 'fail', headline: `Invalid YAML: ${reason}${line ? ` (line ${line}, column ${column})` : ''}.`, findings: [f],

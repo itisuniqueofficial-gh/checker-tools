@@ -46,6 +46,40 @@ export function connectionFailureReport(trace, target) {
   });
 }
 
+const REDIRECT_ERRORS = {
+  REDIRECT_LOOP: ['critical', 'Redirect loop', 'Fix the rules so the chain ends at a page that answers 200. Conflicting HTTP→HTTPS or www rules between a CDN and the origin are the usual cause.'],
+  REDIRECT_LIMIT: ['high', 'Too many redirects', 'Shorten the chain so it reaches the final page in a few hops; crawlers give up after fewer redirects than browsers.'],
+  INVALID_REDIRECT: ['high', 'Invalid redirect', 'Send an absolute, well-formed URL in the Location header.'],
+};
+
+/**
+ * A finding for a trace that got a response but did not complete normally: the redirect chain looped, was too long or had an
+ * invalid Location, or the body could not be read. Returns null for a clean trace. Tools that analyse "the final response"
+ * must not report a pass on a redirect that never reached a page.
+ */
+export function chainErrorFinding(trace) {
+  const e = trace.error;
+  if (!e || !trace.status) return null;
+  const known = REDIRECT_ERRORS[e.category];
+  if (known) return finding(known[0], known[1], { evidence: `${e.message} Last response: HTTP ${trace.status} at ${trace.chain.at(-1)?.url}.`, remediation: known[2] });
+  return finding('medium', `The response body could not be read (${e.category})`, { evidence: e.message, remediation: 'The server sent headers but the body stalled or the connection broke. Check the server and try again.' });
+}
+
+/** True when the chain stopped on a redirect instead of a final page (loop, limit, invalid Location). */
+export const isRedirectFailure = (trace) => Boolean(trace.error && trace.status && REDIRECT_ERRORS[trace.error.category]);
+
+/** Report for a URL whose redirect chain never reached a final page, so there is nothing else to analyse. */
+export function redirectFailureReport(trace, target) {
+  const f = chainErrorFinding(trace);
+  return makeReport({
+    status: 'fail', target,
+    headline: `${target} did not reach a final page: ${trace.error.message}`,
+    findings: [f],
+    sections: [chainSection(trace.chain)],
+    notes: ['Open the Redirect Checker for the full chain.'],
+  });
+}
+
 export const hostOf = (url) => new URL(url).hostname;
 export const originOf = (url) => new URL(url).origin;
 export const pluralize = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -53,8 +87,8 @@ export const trimTo = (s, n = 200) => (s && s.length > n ? `${s.slice(0, n)}…`
 
 
 /** Fetch a page (following redirects) and parse it when the response is HTML. `page` is null for non-HTML or failed requests. */
-export async function loadPage(url, ctx, { ua, maxBytes = 500000 } = {}) {
-  const trace = await http(url, ctx, { ua, readBody: { maxBytes } });
+export async function loadPage(url, ctx, { ua, maxBytes = 500000, soft = false } = {}) {
+  const trace = await http(url, ctx, { ua, readBody: { maxBytes }, soft });
   const type = (trace.contentType || '').toLowerCase();
   const isHtml = Boolean(trace.body) && (/html|xml/.test(type) || /^\s*<(!doctype|html)/i.test(trace.body.text.slice(0, 200)));
   return { trace, html: trace.body?.text ?? '', isHtml, page: isHtml ? parseHtml(trace.body.text) : null, finalUrl: trace.finalUrl };
@@ -72,26 +106,52 @@ export function notHtmlReport(loaded, target) {
   });
 }
 
+/** Cost of one probe without redirects: an A and an AAAA lookup (cached per isolate after the first use of a host) and the request. */
+const PROBE_COST = 3;
+
 /**
- * Probe many URLs with a small concurrency, spending the request budget carefully: each probe can cost up to three subrequests
- * (two DNS lookups and the request), so probing stops cleanly when fewer than four remain. HEAD is retried as GET when a server
- * refuses HEAD. Items beyond what the budget allows are returned in `skipped`.
+ * Probe many URLs with a small concurrency. Each probe reserves its worst-case cost from the request budget before it starts,
+ * so concurrent workers can never overspend; when the budget cannot cover another probe, the remaining items are returned in
+ * `skipped` (not checked, never "unreachable"). URLs come from page content, so a blocked or invalid URL is a per-item result.
+ * HEAD is retried as GET when a server refuses HEAD.
  * @returns {{results: object[], skipped: object[], stoppedForBudget: boolean}}
  */
 export async function probeMany(items, ctx, { ua, concurrency = 3, wantType = false } = {}) {
   const results = [];
   const queue = [...items];
+  const skipped = [];
   let stoppedForBudget = false;
+  const attempt = async (url, method) => {
+    if (!ctx.budget.reserve(PROBE_COST)) return null;
+    try {
+      return await http(url, ctx, { ua, method, followRedirects: false, soft: true });
+    } finally {
+      ctx.budget.release(PROBE_COST);
+    }
+  };
   const worker = async () => {
     for (;;) {
-      if (ctx.budget.remaining < 4) { stoppedForBudget = queue.length > 0; return; }
       const item = queue.shift();
       if (!item) return;
-      let t = await http(item.url, ctx, { ua, method: 'HEAD', followRedirects: false });
-      if (t.status && [400, 403, 405, 501].includes(t.status) && ctx.budget.remaining >= 4) t = await http(item.url, ctx, { ua, method: 'GET', followRedirects: false });
+      let t;
+      try {
+        t = await attempt(item.url, 'HEAD');
+        if (t?.status && [400, 403, 405, 501].includes(t.status)) t = (await attempt(item.url, 'GET')) ?? t;
+      } catch (err) {
+        if (err?.code !== 'SUBREQUEST_BUDGET') throw err;
+        t = null;
+      }
+      if (!t) {
+        stoppedForBudget = true;
+        skipped.push(item, ...queue.splice(0));
+        return;
+      }
       results.push({ ...item, status: t.status, error: t.error?.message, category: t.error?.category, location: t.chain.at(-1)?.location, timeMs: t.responseTimeMs, ...(wantType ? { contentType: t.contentType } : {}) });
     }
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
-  return { results, skipped: queue, stoppedForBudget };
+  // Keep the caller's order so "Start at link" continues from the first unchecked item.
+  const order = new Map(items.map((it, i) => [it, i]));
+  skipped.sort((a, b) => order.get(a) - order.get(b));
+  return { results, skipped, stoppedForBudget };
 }

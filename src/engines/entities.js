@@ -72,6 +72,15 @@ export function decodeHtmlEntities(s, onRef) {
   });
 }
 
+const isLoneSurrogate = (ch) => ch.length === 1 && ch.charCodeAt(0) >= 0xd800 && ch.charCodeAt(0) <= 0xdfff;
+
+/** Number of unpaired surrogate code units in `s`. */
+export function countLoneSurrogates(s) {
+  let n = 0;
+  for (const ch of s) if (isLoneSurrogate(ch)) n++;
+  return n;
+}
+
 /**
  * Encode text as character references.
  * scope 'markup': only & < > " ' ; 'non-ascii': markup characters plus everything above U+007F;
@@ -80,7 +89,10 @@ export function decodeHtmlEntities(s, onRef) {
  */
 export function encodeHtmlEntities(s, { scope = 'markup', numeric = 'decimal' } = {}) {
   let out = '';
-  for (const ch of s) {
+  for (const raw of s) {
+    // A half of a surrogate pair (a cut-off emoji) is not a character. Writing &#55357; would be an invalid reference, so
+    // it becomes U+FFFD, as TextEncoder and HTML parsers treat it; countLoneSurrogates lets callers tell the user.
+    const ch = isLoneSurrogate(raw) ? '\uFFFD' : raw;
     const cp = ch.codePointAt(0);
     const markup = ch === '&' || ch === '<' || ch === '>' || ch === '"' || ch === "'";
     const plain = /^[A-Za-z0-9 \n\r\t]$/.test(ch);

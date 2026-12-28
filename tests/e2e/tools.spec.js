@@ -135,6 +135,27 @@ test.describe('validation and failure handling', () => {
     expect(hits).toBe(1);
   });
 
+  test('a cancelled slow check never overwrites a newer result', async ({ page }) => {
+    const report = (headline) => ({ ok: true, tool: 'website-uptime-checker', status: 'pass', headline, target: 'x', findings: [], sections: [], providers: [], unavailable: [], notes: [] });
+    let n = 0;
+    await page.route('**/api/check/website-uptime-checker*', async (r) => {
+      n++;
+      if (n === 1) await new Promise((res) => setTimeout(res, 2500));
+      await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(report(n === 1 ? 'OLD RESULT' : 'NEW RESULT')) }).catch(() => {});
+    });
+    await page.goto('/website-uptime-checker/');
+    await page.fill('[name=url]', 'https://example.com');
+    await page.click('#submit-btn');
+    await page.click('#cancel-btn');
+    await expect(page.locator('#submit-btn')).toBeEnabled();
+    await page.fill('[name=url]', 'https://example.org');
+    await page.click('#submit-btn');
+    await expect(page.locator('#results')).toContainText('NEW RESULT');
+    await page.waitForTimeout(3000);
+    await expect(page.locator('#results')).toContainText('NEW RESULT');
+    await expect(page.locator('#results')).not.toContainText('OLD RESULT');
+  });
+
   test('share links prefill and run the check', async ({ page }) => {
     await page.goto('/dns-checker/?name=example.com');
     await expect(page.locator('#results')).toHaveAttribute('data-state', /result|error/);

@@ -73,9 +73,10 @@ export function parseJson(text) {
   }
 
   function parseValue(depth) {
-    if (depth > MAX_DEPTH) fail(`Nesting is deeper than ${MAX_DEPTH} levels.`, i);
     skipWs();
     const c = text[i];
+    // `depth` is the number of containers already open, so the (MAX_DEPTH + 1)th nested array or object is the first refused.
+    if ((c === '{' || c === '[') && depth >= MAX_DEPTH) fail(`Nesting is deeper than ${MAX_DEPTH} levels.`, i);
     if (c === undefined) fail('Unexpected end of input: a value is expected.', i);
     if (c === '{') return parseObject(depth);
     if (c === '[') return parseArray(depth);
@@ -89,7 +90,7 @@ export function parseJson(text) {
     if (word === 'undefined' || word === 'NaN' || word === 'Infinity') fail(`${word} is not a JSON value.`, i, 'Use null, or write the value as a string.');
     if (word) fail(`Unexpected "${word}": JSON values are strings, numbers, true, false, null, objects and arrays.`, i);
     if (c === ',' || c === ']' || c === '}' || c === ':') fail(`Unexpected "${c}": a value is expected here.`, i);
-    fail(`Unexpected character "${c}".`, i);
+    fail(`Unexpected character ${/^[\p{C}\p{Z}]$/u.test(String.fromCodePoint(text.codePointAt(i))) ? `U+${text.codePointAt(i).toString(16).toUpperCase().padStart(4, '0')}` : `"${String.fromCodePoint(text.codePointAt(i))}"`}.`, i);
     return null;
   }
 

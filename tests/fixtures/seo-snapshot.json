@@ -6961,14 +6961,14 @@
   "canonical": "https://checker.itisuniqueofficial.com/ip-reputation-checker/",
   "meta": {
    "name:viewport": "width=device-width, initial-scale=1",
-   "name:description": "Check an IPv4 address against DNS blocklists (SpamCop, UCEPROTECT, PSBL, S5H), the Tor exit list, blocklist.de and AbuseIPDB when configured.",
+   "name:description": "Check an IP address against DNS blocklists (IPv4 only), the Tor exit list, blocklist.de and AbuseIPDB when configured. Unavailable sources are never counted as clean.",
    "name:robots": "index,follow,max-image-preview:large",
    "name:theme-color": "#ffffff",
    "property:og:type": "website",
    "property:og:site_name": "Checker Tools",
    "property:og:locale": "en_US",
    "property:og:title": "IP Reputation Checker | Checker Tools",
-   "property:og:description": "Check an IPv4 address against DNS blocklists (SpamCop, UCEPROTECT, PSBL, S5H), the Tor exit list, blocklist.de and AbuseIPDB when configured.",
+   "property:og:description": "Check an IP address against DNS blocklists (IPv4 only), the Tor exit list, blocklist.de and AbuseIPDB when configured. Unavailable sources are never counted as clean.",
    "property:og:url": "https://checker.itisuniqueofficial.com/ip-reputation-checker/",
    "property:og:image": "https://checker.itisuniqueofficial.com/og-image.png",
    "property:og:image:width": "1200",
@@ -6976,7 +6976,7 @@
    "property:og:image:alt": "Checker Tools: DNS, RDAP, HTTP, SSL and IP checkers",
    "name:twitter:card": "summary_large_image",
    "name:twitter:title": "IP Reputation Checker | Checker Tools",
-   "name:twitter:description": "Check an IPv4 address against DNS blocklists (SpamCop, UCEPROTECT, PSBL, S5H), the Tor exit list, blocklist.de and AbuseIPDB when configured.",
+   "name:twitter:description": "Check an IP address against DNS blocklists (IPv4 only), the Tor exit list, blocklist.de and AbuseIPDB when configured. Unavailable sources are never counted as clean.",
    "name:twitter:image": "https://checker.itisuniqueofficial.com/og-image.png",
    "name:twitter:image:alt": "Checker Tools: DNS, RDAP, HTTP, SSL and IP checkers"
   },
@@ -6997,7 +6997,7 @@
       "@id": "https://checker.itisuniqueofficial.com/ip-reputation-checker/#webpage",
       "url": "https://checker.itisuniqueofficial.com/ip-reputation-checker/",
       "name": "IP Reputation Checker | Checker Tools",
-      "description": "Check an IPv4 address against DNS blocklists (SpamCop, UCEPROTECT, PSBL, S5H), the Tor exit list, blocklist.de and AbuseIPDB when configured.",
+      "description": "Check an IP address against DNS blocklists (IPv4 only), the Tor exit list, blocklist.de and AbuseIPDB when configured. Unavailable sources are never counted as clean.",
       "isPartOf": {
        "@id": "https://checker.itisuniqueofficial.com/#website"
       },
@@ -7034,7 +7034,7 @@
       "@type": "WebApplication",
       "@id": "https://checker.itisuniqueofficial.com/ip-reputation-checker/#app",
       "name": "IP Reputation Checker",
-      "description": "Check an IPv4 address against DNS blocklists (SpamCop, UCEPROTECT, PSBL, S5H), the Tor exit list, blocklist.de and AbuseIPDB when configured.",
+      "description": "Check an IP address against DNS blocklists (IPv4 only), the Tor exit list, blocklist.de and AbuseIPDB when configured. Unavailable sources are never counted as clean.",
       "url": "https://checker.itisuniqueofficial.com/ip-reputation-checker/",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "Any",

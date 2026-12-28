@@ -41,7 +41,7 @@ export function base64ToBytes(input, { alphabet = 'auto' } = {}) {
     const c = chars[i];
     if (c === '=') { if (padStart === -1) padStart = i; continue; }
     if (padStart !== -1) return { ok: false, error: 'Characters appear after the "=" padding.', index: offsets[i] };
-    if (!lookup.has(c)) return { ok: false, error: `"${c}" is not a Base64 character.`, index: offsets[i] };
+    if (!lookup.has(c)) return { ok: false, error: `"${String.fromCodePoint(input.codePointAt(offsets[i]))}" is not a Base64 character.`, index: offsets[i] };
     const kind = c === '+' || c === '/' ? 'standard' : c === '-' || c === '_' ? 'url' : null;
     if (kind) {
       if (alphabet !== 'auto' && kind !== alphabet) return { ok: false, error: `"${c}" belongs to the ${kind === 'url' ? 'URL-safe' : 'standard'} alphabet, but the ${alphabet === 'url' ? 'URL-safe' : 'standard'} alphabet is selected.`, index: offsets[i] };
@@ -52,7 +52,7 @@ export function base64ToBytes(input, { alphabet = 'auto' } = {}) {
   const data = padStart === -1 ? chars.length : padStart;
   const padCount = padStart === -1 ? 0 : chars.length - padStart;
   if (padCount > 2) return { ok: false, error: 'Base64 padding is at most two "=" characters.', index: offsets[padStart] };
-  if (data % 4 === 1) return { ok: false, error: `The data length (${data} characters) is not valid: a single leftover character cannot encode a byte.`, index: offsets[Math.max(0, data - 1)] };
+  if (data % 4 === 1) return { ok: false, error: `The data length (${data} character${data === 1 ? '' : 's'}) is not valid: a single leftover character cannot encode a byte.`, index: offsets[Math.max(0, data - 1)] };
   if (padCount && (data + padCount) % 4 !== 0) return { ok: false, error: `Wrong amount of "=" padding: the length must be a multiple of 4 when padding is used (found ${data + padCount}).`, index: offsets[padStart] };
   const bytes = new Uint8Array(Math.floor((data * 6) / 8));
   let acc = 0;

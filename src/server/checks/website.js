@@ -5,7 +5,7 @@ import { analyzeCache, analyzeCors, cacheStatusHeaders, classifyEncoding, COMPRE
 import { probeHandshake } from '../../services/tls-probe.js';
 import { queryDns } from '../../services/dns-service.js';
 import { resolveUrl } from '../../engines/html-parser.js';
-import { chainSection, connectionFailureReport, hostOf, http, loadPage, notHtmlReport, pluralize, probeMany, REDIRECT_MEANING } from '../helpers.js';
+import { chainErrorFinding, chainSection, connectionFailureReport, hostOf, http, isRedirectFailure, loadPage, notHtmlReport, pluralize, probeMany, REDIRECT_MEANING, redirectFailureReport } from '../helpers.js';
 import { statusKind } from '../../core/formatters.js';
 
 
@@ -59,18 +59,23 @@ async function brokenLinkChecker(values, ctx) {
   if (values.scope === 'external') links = links.filter((l) => !l.internal);
   const offset = values.offset || 0;
   const slice = links.slice(offset, offset + PER_RUN_LINKS);
-  const { results, stoppedForBudget } = await probeMany(slice, ctx, { ua: values.ua });
+  const { results, skipped, stoppedForBudget } = await probeMany(slice, ctx, { ua: values.ua });
   const checked = results.length;
-  const broken = results.filter((r) => !r.status || r.status >= 400);
+  // Links this service refuses to request (private addresses, unsupported ports, own host) or cannot parse are not broken:
+  // they were never requested, so they are listed separately.
+  const refused = results.filter((r) => r.category === 'BLOCKED');
+  const broken = results.filter((r) => !refused.includes(r) && (!r.status || r.status >= 400));
   const blockedByBot = broken.filter((r) => [401, 403, 429, 999].includes(r.status));
   const trulyBroken = broken.filter((r) => !blockedByBot.includes(r));
   const nextOffset = offset + checked;
   const findings = trulyBroken.map((r) => finding(r.status && r.status < 500 ? 'high' : 'medium', r.status ? `HTTP ${r.status}: ${r.url}` : `Unreachable: ${r.url}`, { evidence: r.status ? `${r.internal ? 'Internal' : 'External'} link${r.text ? ` “${r.text.slice(0, 60)}”` : ''} returned ${r.status}.` : `${r.category}: ${r.error}`, remediation: r.status === 404 || r.status === 410 ? 'Update the link, restore the page, or add a redirect.' : 'Verify the target and fix or remove the link.' }));
   if (blockedByBot.length) findings.push(finding('info', `${pluralize(blockedByBot.length, 'link')} refused automated checks`, { evidence: blockedByBot.map((r) => `${r.status} ${r.url}`).join('; '), remediation: 'These servers block non-browser clients, so their status cannot be judged here. Open them manually.' }));
+  if (refused.length) findings.push(finding('info', `${pluralize(refused.length, 'link')} not requested`, { evidence: refused.map((r) => `${r.url}: ${r.error}`).join('; '), remediation: 'This service does not contact private or reserved addresses, non-standard ports or itself. If these links are meant for the public, point them at a public URL.' }));
   const sorted = [...results].sort((a, b) => (b.status ?? 999) - (a.status ?? 999));
   const remaining = links.length - nextOffset;
   const notes = [];
-  if (remaining > 0) notes.push(`${remaining} more link(s) were not checked in this run (limit ${PER_RUN_LINKS} per run${stoppedForBudget ? ' and the per-request upstream budget' : ''}). Set “Start at link” to ${nextOffset} to continue.`);
+  if (remaining > 0) notes.push(`${remaining} more link(s) were not checked in this run (limit ${PER_RUN_LINKS} per run${stoppedForBudget ? `; this run stopped after ${checked} because the per-request upstream budget ran out (each new host costs extra DNS lookups)` : ''}). Set “Start at link” to ${nextOffset} to continue.`);
+  void skipped;
   if (loaded.trace.body?.truncated) notes.push('The page was larger than 500 KB; links after that point were not read.');
   return makeReport({
     target: loaded.finalUrl,
@@ -79,7 +84,7 @@ async function brokenLinkChecker(values, ctx) {
     findings,
     sections: [
       tableSection('Checked links', [{ key: 'status', label: 'Status', nowrap: true }, { key: 'scope', label: 'Scope', nowrap: true }, { key: 'url', label: 'URL', mono: true }, { key: 'note', label: 'Note' }],
-        sorted.map((r) => ({ status: r.status ? cell(r.status, statusKind(r.status)) : cell('No response', 'err'), scope: r.internal ? 'Internal' : 'External', url: r.url, note: r.location ? `Redirects to ${r.location}` : r.error || '' }))),
+        sorted.map((r) => ({ status: r.status ? cell(r.status, statusKind(r.status)) : refused.includes(r) ? cell('Not requested', 'unknown') : cell('No response', 'err'), scope: r.internal ? 'Internal' : 'External', url: r.url, note: r.location ? `Redirects to ${r.location}` : r.error || '' }))),
       kvSection('Skipped link types', Object.entries(skippedKinds).filter(([, n]) => n).map(([k, n]) => [k, n])),
     ],
     notes,
@@ -153,6 +158,7 @@ async function http3Checker(values, ctx) {
 async function cacheChecker(values, ctx) {
   const first = await http(values.url, ctx, { ua: values.ua });
   if (!first.status) return connectionFailureReport(first, values.url);
+  if (isRedirectFailure(first)) return redirectFailureReport(first, values.url);
   const second = await http(first.finalUrl, ctx, { ua: values.ua, followRedirects: false });
   const h = first.headerMap;
   const a = analyzeCache(h, { contentType: first.contentType || '' });
@@ -163,7 +169,7 @@ async function cacheChecker(values, ctx) {
   const statusOf = (arr) => arr.find((x) => ['cf-cache-status', 'x-cache', 'x-vercel-cache', 'x-nf-cache', 'cdn-cache'].includes(x.header))?.value;
   const rows = [
     ['Cache-Control', h['cache-control'] || 'Not sent', true], ['Expires', h.expires, true], ['ETag', h.etag, true], ['Last-Modified', h['last-modified'], true], ['Vary', h.vary, true],
-    ['Freshness lifetime', a.lifetimeSeconds !== null ? `${a.lifetimeSeconds} s (${a.lifetimeBasis})` : 'None declared'], ['Cacheable by shared caches', a.cacheable],
+    ['Freshness lifetime', a.lifetimeSeconds !== null ? `${a.lifetimeSeconds} s (${a.lifetimeBasis})` : 'None declared'], ['Caching', { yes: 'Cacheable (explicit lifetime)', no: 'Not stored (no-store)', 'browser-only': 'Browser only (private)', 'revalidate-each-time': 'Revalidate before each use', heuristic: 'Heuristic (no lifetime declared)' }[a.cacheable]],
     ['CDN signatures', cdn.join(', ') || 'None detected'],
   ];
   const dirs = Object.entries(a.directives).map(([k, v]) => ({ directive: k, value: v === true ? '(present)' : String(v) }));
@@ -175,7 +181,13 @@ async function cacheChecker(values, ctx) {
   return makeReport({
     target: first.finalUrl, findings,
     status: findings.some((f) => f.severity !== 'info') ? undefined : 'pass',
-    headline: `${first.finalUrl} is ${a.cacheable === 'yes' ? 'cacheable' : a.cacheable === 'no' ? 'not cacheable (no-store)' : `cacheable with conditions (${a.cacheable})`}${a.lifetimeSeconds !== null ? `, fresh for ${a.lifetimeSeconds} s` : ''}.`,
+    headline: `${first.finalUrl} ${{
+      yes: `is cacheable for ${a.lifetimeSeconds} s (${a.lifetimeBasis})`,
+      no: 'must not be stored (Cache-Control: no-store)',
+      'browser-only': `may be cached by the browser only (private)${a.lifetimeSeconds ? ` for ${a.lifetimeSeconds} s` : ''}`,
+      'revalidate-each-time': 'may be stored but must be revalidated before each use',
+      heuristic: 'declares no freshness lifetime, so caches may apply their own heuristic',
+    }[a.cacheable]}.`,
     sections: [
       kvSection('Cache policy', rows),
       ...(dirs.length ? [tableSection('Cache-Control directives', [{ key: 'directive', label: 'Directive', mono: true }, { key: 'value', label: 'Value', mono: true }], dirs)] : []),
@@ -190,6 +202,7 @@ async function cacheChecker(values, ctx) {
 async function compressionChecker(values, ctx) {
   const base = await http(values.url, ctx, { ua: values.ua, method: 'HEAD' });
   if (!base.status) return connectionFailureReport(base, values.url);
+  if (isRedirectFailure(base)) return redirectFailureReport(base, values.url);
   const target = base.finalUrl;
   const variants = [['identity', 'identity'], ['gzip', 'gzip'], ['br', 'br']];
   const rows = [];
@@ -206,7 +219,10 @@ async function compressionChecker(values, ctx) {
   const findings = [];
   const gzOk = gz?.encoding === 'gzip';
   const brOk = br?.encoding === 'br';
-  const size = id?.decoded ?? gz?.decoded;
+  // The uncompressed size is the denominator of every ratio, so a body cut at the 2 MB read cap cannot be used for it; the
+  // identity response's announced length is used instead when there is one.
+  const fullSize = (r) => (r && r.decoded != null && !r.truncated ? r.decoded : null);
+  const size = fullSize(id) ?? (id?.encoding === 'none' && id.wire ? id.wire : null) ?? fullSize(gz) ?? fullSize(br);
   if (compressible && !gzOk && !brOk) findings.push(finding(size && size > 1400 ? 'medium' : 'low', 'Compressible content is sent uncompressed', { evidence: `${type} (${size != null ? formatBytes(size) : 'size unknown'}) was returned with no content-encoding when gzip and br were requested.`, remediation: 'Enable gzip or Brotli on the server or CDN for text-based content (HTML, CSS, JavaScript, JSON, SVG).' }));
   if (compressible && gzOk && !brOk) findings.push(finding('info', 'Brotli is not offered', { evidence: 'gzip is supported; br was requested but not used.', remediation: 'Brotli typically compresses text 15–20% smaller than gzip. Enable it if your server or CDN supports it.' }));
   if (!compressible && (gzOk || brOk)) findings.push(finding('info', 'Already-compressed type is being compressed', { evidence: `${type} was sent with content-encoding.`, remediation: 'Images, video and archives are usually compressed already; compressing them again wastes CPU.' }));
@@ -217,7 +233,7 @@ async function compressionChecker(values, ctx) {
     status: findings.some((f) => f.severity !== 'info') ? undefined : 'pass',
     headline: !compressible ? `${type || 'The response'} is not a compressible text type; compression is ${gzOk || brOk ? 'enabled' : 'not used'}.` : `Gzip ${gzOk ? 'supported' : 'not supported'}, Brotli ${brOk ? 'supported' : 'not supported'} for ${target}.`,
     sections: [tableSection('Responses by requested encoding', [{ key: 'requested', label: 'Requested', mono: true }, { key: 'status', label: 'Status', nowrap: true }, { key: 'used', label: 'Encoding used', mono: true }, { key: 'size', label: 'Transferred size' }],
-      rows.map((r) => ({ requested: r.label, status: r.status ?? '-', used: r.error ? r.error : r.encoding, size: r.label === 'identity' ? (r.decoded != null ? `${formatBytes(r.decoded)}${r.truncated ? ' (truncated read)' : ''}` : '-') : saving(r) })))],
+      rows.map((r) => ({ requested: r.label, status: r.status ?? '-', used: r.error ? r.error : r.encoding, size: r.label === 'identity' ? (size != null ? formatBytes(size) : r.decoded != null ? `More than ${formatBytes(r.decoded)} (read stopped at the 2 MB cap)` : '-') : saving(r) })))],
     notes: ['Sizes compare the transfer size the server announced (content-length) with the decoded body. Servers using chunked transfer do not announce it, so no ratio can be shown for them.'],
   });
 }
@@ -236,7 +252,7 @@ async function corsChecker(values, ctx) {
   probes.push(await probe('other', random));
   probes.push(await probe('null', 'null'));
   probes.push(await probe('preflight', testOrigin, { method: 'OPTIONS', headers: { 'access-control-request-method': values.method || 'GET', 'access-control-request-headers': 'content-type' } }));
-  const { findings, verdict } = analyzeCors(probes, { testOrigin });
+  const { findings, verdict } = analyzeCors(probes, { testOrigin, method: values.method || 'GET', requestHeaders: ['content-type'] });
   const cors = (p) => Object.entries(p.headers).filter(([k]) => k.startsWith('access-control-') || k === 'vary' || k === 'timing-allow-origin');
   const hasCors = probes.some((p) => p.headers['access-control-allow-origin']);
   const main = probes[0];
@@ -259,22 +275,30 @@ async function ttfbChecker(values, ctx) {
   const started = Date.now();
   const first = await http(values.url, ctx, { ua: values.ua });
   if (!first.status) return connectionFailureReport(first, values.url);
+  if (isRedirectFailure(first)) return redirectFailureReport(first, values.url);
   const target = first.finalUrl;
   const samples = [{ n: 1, ttfb: first.responseTimeMs, status: first.status, note: 'includes DNS lookup, TCP and TLS setup' }];
+  const failed = [];
   for (let i = 2; i <= 5; i++) {
     const t = await http(target, ctx, { ua: values.ua, followRedirects: false });
     if (t.status) samples.push({ n: i, ttfb: t.responseTimeMs, status: t.status, note: '' });
+    else failed.push({ n: i, ttfb: '-', status: t.error?.category || 'Failed', note: t.error?.message || 'No response' });
   }
   const times = samples.map((s) => s.ttfb).sort((a, b) => a - b);
-  const median = times[Math.floor(times.length / 2)];
+  // Median of an even count is the mean of the two middle samples.
+  const mid = Math.floor(times.length / 2);
+  const median = times.length % 2 ? times[mid] : Math.round((times[mid - 1] + times[mid]) / 2);
   const findings = [];
-  if (median > 800) findings.push(finding('high', `Median TTFB is ${median} ms`, { evidence: `Samples (ms): ${samples.map((s) => s.ttfb).join(', ')}`, remediation: 'Google considers more than 800 ms poor. Add server-side caching or a CDN, reduce backend work and database queries, and check redirects before the page.' }));
-  else if (median > 600) findings.push(finding('medium', `Median TTFB is ${median} ms`, { evidence: `Samples (ms): ${samples.map((s) => s.ttfb).join(', ')}`, remediation: 'Aim for 800 ms or less at the 75th percentile in field data (web.dev guidance); lower is better. Consider caching HTML at the edge.' }));
+  const evidence = `Samples (ms): ${samples.map((s) => s.ttfb).join(', ')}`;
+  // web.dev rates TTFB of 0.8 s or less as good and more than 1.8 s as poor (75th percentile of field data).
+  if (median > 1800) findings.push(finding('high', `Median TTFB is ${median} ms`, { evidence, remediation: 'web.dev rates more than 1.8 s as poor. Add server-side caching or a CDN, reduce backend work and database queries, and check redirects before the page.' }));
+  else if (median > 800) findings.push(finding('medium', `Median TTFB is ${median} ms`, { evidence, remediation: 'web.dev rates 0.8 s or less as good (75th percentile of field data). Consider caching HTML at the edge and reducing backend work.' }));
+  if (failed.length) findings.push(finding('medium', `${pluralize(failed.length, 'repeat request')} failed`, { evidence: failed.map((f) => `#${f.n} ${f.status}: ${f.note}`).join('; '), remediation: 'The server did not answer every request. Intermittent failures usually mean overload, rate limiting or an unstable upstream.' }));
   if (first.redirectCount > 0) findings.push(finding('low', `${pluralize(first.redirectCount, 'redirect')} before the page`, { evidence: `${values.url} → ${target}`, remediation: 'Each redirect adds a full round trip before the page can start loading.' }));
   return makeReport({
     target, findings, status: findings.length ? undefined : 'pass',
-    headline: `Median time to first byte is ${median} ms (fastest ${times[0]} ms, slowest ${times.at(-1)} ms) over ${samples.length} requests.`,
-    sections: [tableSection('Samples', [{ key: 'n', label: '#', num: true }, { key: 'ttfb', label: 'TTFB (ms)', num: true }, { key: 'status', label: 'Status', nowrap: true }, { key: 'note', label: 'Note' }], samples),
+    headline: `Median time to first byte is ${median} ms (fastest ${times[0]} ms, slowest ${times.at(-1)} ms) over ${pluralize(samples.length, 'successful request')}${failed.length ? ` (${failed.length} failed)` : ''}.`,
+    sections: [tableSection('Samples', [{ key: 'n', label: '#', num: true }, { key: 'ttfb', label: 'TTFB (ms)', num: true }, { key: 'status', label: 'Status', nowrap: true }, { key: 'note', label: 'Note' }], [...samples, ...failed].sort((x, y) => x.n - y.n)),
       kvSection('Summary', [['Median', `${median} ms`], ['Minimum', `${times[0]} ms`], ['Maximum', `${times.at(-1)} ms`], ['Total test time', formatDuration(Date.now() - started)]])],
     notes: ['TTFB is measured from a Cloudflare data centre to the server until the response headers arrive, so it reflects server and network time from that location, not from your visitors\' locations. Lab data, not field data.'],
   });
@@ -288,9 +312,14 @@ async function uptimeChecker(values, ctx) {
   const checks = [];
   for (const v of variants) checks.push({ url: v, trace: await http(v, ctx) });
   const primary = checks[0].trace;
-  const up = Boolean(primary.status) && primary.status < 500 && !(primary.error && !primary.status);
-  const okClass = primary.status >= 200 && primary.status < 400;
+  // A loop or an invalid Location means visitors never reach a page, so the site is not usable even though the server answers.
+  // A chain longer than this service follows (10) still answers, so it is reported as up with a finding.
+  const brokenChain = isRedirectFailure(primary) && primary.error.category !== 'REDIRECT_LIMIT';
+  const up = Boolean(primary.status) && primary.status < 500 && !brokenChain;
+  const okClass = primary.status >= 200 && primary.status < 400 && !primary.error;
   const findings = [];
+  const chainProblem = chainErrorFinding(primary);
+  if (chainProblem) findings.push(chainProblem);
   if (!primary.status) findings.push(finding('critical', 'Website is down or unreachable', { evidence: `${primary.error?.category}: ${primary.error?.message}`, remediation: 'Check hosting, DNS, certificates and firewall rules. Confirm from another network before assuming a global outage.' }));
   else if (primary.status >= 500) findings.push(finding('critical', `Server error HTTP ${primary.status}`, { evidence: primary.finalUrl, remediation: 'Check the application and server logs for the failing request.' }));
   else if (primary.status >= 400) findings.push(finding('high', `Page responded with HTTP ${primary.status}`, { evidence: primary.finalUrl, remediation: 'The server is up but this URL is failing. Check the route or access rules.' }));
@@ -299,7 +328,7 @@ async function uptimeChecker(values, ctx) {
   if (primary.responseTimeMs > 3000) findings.push(finding('medium', `Slow response (${primary.responseTimeMs} ms)`, { evidence: 'The server answered, but slowly.', remediation: 'Investigate server load, backend queries and caching.' }));
   return makeReport({
     target: values.url, findings, status: !up ? 'fail' : findings.length ? undefined : 'pass',
-    headline: up ? `${url.hostname} is UP: HTTP ${primary.status} in ${primary.responseTimeMs} ms from Cloudflare.` : `${url.hostname} is DOWN: ${primary.status ? `HTTP ${primary.status}` : primary.error?.message}.`,
+    headline: up ? `${url.hostname} is UP: HTTP ${primary.status} in ${primary.responseTimeMs} ms from Cloudflare.` : `${url.hostname} is DOWN: ${brokenChain ? primary.error.message : primary.status ? `HTTP ${primary.status}` : primary.error?.message}.`,
     sections: [tableSection('Probes', [{ key: 'url', label: 'URL', mono: true }, { key: 'status', label: 'Result' }, { key: 'time', label: 'Response time', nowrap: true }, { key: 'final', label: 'Final URL', mono: true }],
       checks.map((c) => ({ url: c.url, status: c.trace.status ? cell(`HTTP ${c.trace.status}`, statusKind(c.trace.status)) : cell(c.trace.error?.category || 'Failed', 'err'), time: c.trace.responseTimeMs != null ? `${c.trace.responseTimeMs} ms` : '-', final: c.trace.finalUrl || '-' }))), chainSection(primary.chain)],
     notes: [okClass ? 'This is a single point-in-time check from one Cloudflare location. It does not measure uptime percentage; use a monitoring service for continuous history and alerts.' : 'This is a single point-in-time check from one Cloudflare location; confirm outages from another network.'],
@@ -309,10 +338,13 @@ async function uptimeChecker(values, ctx) {
 async function responseChecker(values, ctx) {
   const t = await http(values.url, ctx, { ua: values.ua, readBody: { maxBytes: 1500000 } });
   if (!t.status) return connectionFailureReport(t, values.url);
+  if (isRedirectFailure(t)) return redirectFailureReport(t, values.url);
   const h = t.headerMap;
   const body = t.body;
   const cache = analyzeCache(h, { contentType: t.contentType || '' });
   const findings = [];
+  const bodyError = chainErrorFinding(t);
+  if (bodyError) findings.push(bodyError);
   if (t.status >= 400) findings.push(finding(t.status >= 500 ? 'critical' : 'high', `HTTP ${t.status}`, { evidence: t.finalUrl, remediation: t.status >= 500 ? 'Check server logs.' : 'Verify the URL and access rules.' }));
   if (t.redirectCount >= 3) findings.push(finding('medium', `${t.redirectCount} redirects`, { evidence: t.chain.map((c) => c.status).join(' → '), remediation: 'Shorten the redirect chain.' }));
   if (t.responseTimeMs > 1500) findings.push(finding('medium', `Slow response (${t.responseTimeMs} ms)`, { evidence: 'Time until response headers.', remediation: 'Check backend performance and caching.' }));

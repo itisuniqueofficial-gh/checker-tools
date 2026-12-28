@@ -116,6 +116,18 @@ export function neverMatches(c) {
 }
 
 /**
+ * The UTC offset in seconds that applies to the whole wall-clock day starting at `wallMidnight`, or null when the zone
+ * changes offset around that day (daylight-saving switch), in which case callers must convert each time individually.
+ * Instants of that wall day lie within about 15 hours either side of it, so the offsets 16 hours before and 40 hours
+ * after its midnight bracket it.
+ */
+function constantOffsetSeconds(zone, wallMidnight) {
+  const before = civilInZone(zone, wallMidnight - 16 * 3600000).offsetSeconds;
+  const after = civilInZone(zone, wallMidnight + 40 * 3600000).offsetSeconds;
+  return before === after ? before : null;
+}
+
+/**
  * The next `count` run times strictly after `fromMs`, evaluated on the wall clock of `zone`.
  * DST: a wall-clock time that does not exist (spring-forward gap) is skipped; one that occurs twice (autumn overlap) runs once, at its first occurrence.
  * @returns {number[]} UTC milliseconds
@@ -135,10 +147,19 @@ export function nextRuns(c, { fromMs, count = 10, zone = 'UTC', horizonYears = 3
   let last = fromMs;
   while (out.length < count && y <= endYear) {
     if (months.includes(m) && dayMatches(c, y, m, d)) {
+      const wallMidnight = utcMs(y, m, d);
+      // Whole day with one UTC offset (no transition within reach, by far the usual case): convert with plain arithmetic.
+      // Calling Intl for every candidate second made `* * * * * *` in a non-UTC zone freeze the page for seconds.
+      const offset = zone === 'UTC' ? 0 : constantOffsetSeconds(zone, wallMidnight);
       for (const h of hours) for (const mi of mins) for (const s of secs) {
-        const z = zonedToUtc({ year: y, month: m, day: d, hour: h, minute: mi, second: s }, zone);
-        if (z.gap) continue;
-        if (z.ms > last) { out.push(z.ms); last = z.ms; if (out.length >= count) return out; }
+        let ms;
+        if (offset !== null) ms = wallMidnight + ((h * 60 + mi) * 60 + s) * 1000 - offset * 1000;
+        else {
+          const z = zonedToUtc({ year: y, month: m, day: d, hour: h, minute: mi, second: s }, zone);
+          if (z.gap) continue;
+          ms = z.ms;
+        }
+        if (ms > last) { out.push(ms); last = ms; if (out.length >= count) return out; }
       }
     }
     d++;

@@ -69,7 +69,8 @@ export function analyzeCache(h, { contentType = '' } = {}) {
     remainingSeconds: lifetime !== null && age !== null ? Math.max(0, lifetime - age) : null,
     validators: { etag: h.etag || null, lastModified: h['last-modified'] || null },
     vary: h.vary || null,
-    cacheable: !noStore && !(cc.private === true && !cc.public) ? (noCache ? 'revalidate-each-time' : lifetime !== 0 ? 'yes' : 'revalidate-each-time') : noStore ? 'no' : 'browser-only',
+    // 'heuristic': no explicit lifetime, so caches may guess one (RFC 9111 4.2.2); it is not a declared policy.
+    cacheable: noStore ? 'no' : cc.private === true && !cc.public ? 'browser-only' : noCache || lifetime === 0 ? 'revalidate-each-time' : lifetime === null ? 'heuristic' : 'yes',
     findings,
   };
 }
@@ -98,6 +99,8 @@ export function cacheStatusHeaders(h) {
     .filter((k) => h[k] !== undefined).map((k) => ({ header: k, value: String(h[k]) }));
 }
 
+const safeDecode = (v) => { try { return decodeURIComponent(v); } catch { return v; } };
+
 /** `h3=":443"; ma=86400, h3-29=":443"` -> [{ protocol: 'h3', authority: ':443', maxAge: 86400 }] */
 export function parseAltSvc(value) {
   if (!value || /^clear$/i.test(value.trim())) return [];
@@ -106,22 +109,42 @@ export function parseAltSvc(value) {
     const m = /^([^=]+)="?([^"]*)"?$/.exec(first);
     if (!m) return null;
     const maTxt = params.find((p) => p.toLowerCase().startsWith('ma='));
-    return { protocol: decodeURIComponent(m[1]), authority: m[2], maxAge: maTxt ? Number(maTxt.slice(3)) : 86400 };
+    const ma = maTxt ? Number(maTxt.slice(3)) : 86400;
+    // The protocol id is percent-encoded (RFC 7838); a malformed escape is shown as sent instead of failing the whole check.
+    return { protocol: safeDecode(m[1].trim()), authority: m[2], maxAge: Number.isFinite(ma) ? ma : null };
   }).filter(Boolean);
 }
 
-/** Strict-Transport-Security parser. */
+/**
+ * Strict-Transport-Security parser following RFC 6797 section 6.1 and 8.1.
+ * - Only the first header counts: when several were sent they arrive joined with ", " and the rest are ignored (`multiple`).
+ * - max-age is required and each directive may appear once; otherwise browsers ignore the header (`invalid`, `problems`).
+ * A missing or malformed max-age gives `maxAge: null`.
+ */
 export function parseHsts(value) {
   if (!value) return null;
-  const out = { raw: value, maxAge: null, includeSubDomains: false, preload: false, unknown: [] };
-  for (const part of value.split(';').map((p) => p.trim()).filter(Boolean)) {
-    const [k, v] = part.split('=');
-    const key = k.toLowerCase();
-    if (key === 'max-age') out.maxAge = /^"?\d+"?$/.test((v || '').trim()) ? Number(v.replace(/"/g, '')) : NaN;
-    else if (key === 'includesubdomains') out.includeSubDomains = true;
+  const raw = String(value);
+  // max-age values never contain commas, so a comma outside quotes separates two joined headers.
+  const headers = splitHeaderList(raw);
+  const first = headers[0] ?? '';
+  const out = { raw, maxAge: null, includeSubDomains: false, preload: false, unknown: [], multiple: headers.length > 1, invalid: false, problems: [] };
+  const seen = new Set();
+  for (const part of first.split(';').map((p) => p.trim()).filter(Boolean)) {
+    const eq = part.indexOf('=');
+    const key = (eq < 0 ? part : part.slice(0, eq)).trim().toLowerCase();
+    const v = eq < 0 ? '' : part.slice(eq + 1).trim();
+    if (seen.has(key)) out.problems.push(`The ${key} directive appears more than once.`);
+    seen.add(key);
+    if (key === 'max-age') {
+      const unq = v.replace(/^"(.*)"$/, '$1');
+      if (/^\d+$/.test(unq)) out.maxAge = Number(unq);
+      else out.problems.push(`max-age has an invalid value (${v || 'empty'}).`);
+    } else if (key === 'includesubdomains') out.includeSubDomains = true;
     else if (key === 'preload') out.preload = true;
     else out.unknown.push(part);
   }
+  if (!seen.has('max-age')) out.problems.push('The required max-age directive is missing.');
+  out.invalid = out.problems.length > 0;
   return out;
 }
 
@@ -139,10 +162,10 @@ export function classifyEncoding(contentEncoding) {
 export const COMPRESSIBLE_TYPE = /^text\/|json|javascript|xml|svg|wasm|font\/(ttf|otf)|vnd\.ms-fontobject|x-font/i;
 
 /**
- * CORS analysis from probe results.
+ * CORS analysis from probe results. `method` and `requestHeaders` are what the preflight probe asked for.
  * @param {{label:string, origin:string|null, status:number|null, headers:Record<string,string>}[]} probes
  */
-export function analyzeCors(probes, { testOrigin }) {
+export function analyzeCors(probes, { testOrigin, method = 'GET', requestHeaders = ['content-type'] }) {
   const findings = [];
   const by = Object.fromEntries(probes.map((p) => [p.label, p]));
   const acao = (p) => p?.headers?.['access-control-allow-origin'];
@@ -162,6 +185,39 @@ export function analyzeCors(probes, { testOrigin }) {
   if (!wildcard && (reflectsTest || reflected) && !vary(main).includes('origin')) findings.push(finding('low', 'Dynamic Access-Control-Allow-Origin without Vary: Origin', { evidence: 'The allowed origin changes per request but the response does not send Vary: Origin.', remediation: 'Add Vary: Origin so caches do not serve one origin\'s CORS headers to another origin.' }));
   if (wildcard && !acac(main)) findings.push(finding('info', 'Resource is readable by any website', { evidence: 'Access-Control-Allow-Origin: * without credentials. This is normal for public APIs, fonts and open data.' }));
   const pre = by.preflight;
+  let preflight = null;
   if (pre && pre.status !== null && (pre.status < 200 || pre.status >= 300)) findings.push(finding('medium', 'Preflight request was not successful', { evidence: `OPTIONS returned HTTP ${pre.status}.`, remediation: 'Answer OPTIONS requests with 204 (or 200) and the Access-Control-Allow-* headers for cross-origin calls that need a preflight.' }));
-  return { findings, verdict: { wildcard: Boolean(wildcard), reflectsAnyOrigin: Boolean(reflected), allowsNull: Boolean(nullAllowed), credentials: acac(main), allowsTestOrigin: Boolean(wildcard || reflectsTest) } };
+  else if (pre && pre.status !== null) preflight = checkPreflight(pre, { testOrigin, method, requestHeaders, mainAllows: Boolean(acao(main)) });
+  if (preflight?.finding) findings.push(preflight.finding);
+  return { findings, verdict: { preflightAllows: preflight ? preflight.allows : null, wildcard: Boolean(wildcard), reflectsAnyOrigin: Boolean(reflected), allowsNull: Boolean(nullAllowed), credentials: acac(main), allowsTestOrigin: Boolean(wildcard || reflectsTest) } };
+}
+
+const SAFELISTED_METHODS = new Set(['GET', 'HEAD', 'POST']);
+
+/**
+ * Would a browser accept this preflight response (Fetch standard, CORS-preflight fetch)? The origin must be allowed, a
+ * non-safelisted method must be listed in Access-Control-Allow-Methods and every requested header in
+ * Access-Control-Allow-Headers. "*" counts as a wildcard only when credentials are not allowed.
+ */
+export function checkPreflight(pre, { testOrigin, method, requestHeaders, mainAllows }) {
+  const h = pre.headers || {};
+  const creds = /^true$/i.test(h['access-control-allow-credentials'] || '');
+  const origin = h['access-control-allow-origin'];
+  const list = (v) => splitHeaderList(v || '').map((x) => x.toLowerCase());
+  const methods = list(h['access-control-allow-methods']);
+  const headers = list(h['access-control-allow-headers']);
+  const problems = [];
+  if (!origin) {
+    if (!mainAllows) return { allows: false, finding: null };
+    problems.push('the preflight response has no Access-Control-Allow-Origin');
+  } else if (origin !== testOrigin && !(origin === '*' && !creds)) problems.push(`Access-Control-Allow-Origin is ${origin}, not ${testOrigin}`);
+  const m = method.toUpperCase();
+  if (!SAFELISTED_METHODS.has(m) && !methods.includes(m.toLowerCase()) && !(methods.includes('*') && !creds)) problems.push(`${m} is not in Access-Control-Allow-Methods (${h['access-control-allow-methods'] || 'not sent'})`);
+  const missing = requestHeaders.map((x) => x.toLowerCase()).filter((x) => !headers.includes(x) && !(headers.includes('*') && !creds));
+  if (missing.length) problems.push(`${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not in Access-Control-Allow-Headers (${h['access-control-allow-headers'] || 'not sent'})`);
+  if (!problems.length) return { allows: true, finding: null };
+  return {
+    allows: false,
+    finding: finding('medium', 'Browsers would reject the preflight', { evidence: `For a ${m} request from ${testOrigin} with ${requestHeaders.join(', ')}: ${problems.join('; ')}.`, remediation: 'Answer OPTIONS with the allowed origin, list the method in Access-Control-Allow-Methods and the request headers in Access-Control-Allow-Headers. Ignore this if cross-origin calls that need a preflight are not intended.' }),
+  };
 }

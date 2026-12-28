@@ -10,10 +10,10 @@ import { readLimitedJson, readLimitedText, timeoutSignal } from '../core/http-ut
  */
 export async function fetchJson(ctx, url, { headers = {}, timeoutMs = 7000, maxBytes = 1_500_000 } = {}) {
   try {
-    const res = await ctx.fetchFn(url, { headers: { accept: 'application/json', 'user-agent': 'CheckerTools/1.0 (+https://checker.itisuniqueofficial.com)', ...headers }, signal: timeoutSignal(timeoutMs, ctx.signal), redirect: 'follow' });
+    const res = await ctx.fetchFn(url, { headers: { accept: 'application/json', 'user-agent': 'CheckerTools/1.0 (+https://checker.itisuniqueofficial.com)', ...headers }, signal: timeoutSignal(timeoutMs, ctx.signal), redirect: Object.keys(headers).some((k) => k.toLowerCase() === 'key') ? 'manual' : 'follow' }); // a credential header must never follow a redirect to another origin
     if (res.status === 429) { await res.body?.cancel().catch(() => {}); return { ok: false, rateLimited: true, status: 429, error: 'The provider is rate limiting requests. Try again later.' }; }
     if (!res.ok) { await res.body?.cancel().catch(() => {}); return { ok: false, status: res.status, error: `The provider answered HTTP ${res.status}.` }; }
-    return { ok: true, status: res.status, data: await readLimitedJson(res, maxBytes) };
+    return { ok: true, status: res.status, link: res.headers.get('link'), data: await readLimitedJson(res, maxBytes) };
   } catch (err) {
     if (err instanceof AppError) return { ok: false, error: err.message };
     const timedOut = /abort|timeout/i.test(`${err?.name} ${err?.message}`);

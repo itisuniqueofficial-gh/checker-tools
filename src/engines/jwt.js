@@ -10,7 +10,7 @@ export const VERIFIABLE = [...Object.keys(HS), ...Object.keys(RS), ...Object.key
 
 function decodeSegment(seg, what) {
   if (!/^[A-Za-z0-9_-]*$/.test(seg)) {
-    const bad = /[^A-Za-z0-9_-]/.exec(seg);
+    const bad = /[^A-Za-z0-9_-]/u.exec(seg); // u: show a whole emoji, not half of a surrogate pair
     return { ok: false, error: `The ${what} contains "${bad[0]}", which is not a Base64URL character.` };
   }
   const r = base64ToBytes(seg, { alphabet: 'url' });
@@ -39,7 +39,10 @@ export function decodeJwt(input) {
   const parts = token.split('.');
   if (parts.length === 5) {
     const h = decodeJsonSegment(parts[0], 'header');
-    return { ok: true, encrypted: true, parts: 5, header: h.ok ? h.value : {}, headerText: h.ok ? h.text : '' };
+    // Five dot-separated parts only look like a JWE when the first one really is a JSON header; otherwise say what is wrong.
+    if (!h.ok) return { ok: false, error: `This has five dot-separated parts, as an encrypted token (JWE) would, but the header cannot be read: ${h.error}` };
+    if (h.value === null || typeof h.value !== 'object' || Array.isArray(h.value)) return { ok: false, error: 'This has five dot-separated parts, as an encrypted token (JWE) would, but the header is not a JSON object.' };
+    return { ok: true, encrypted: true, parts: 5, header: h.value, headerText: h.text };
   }
   if (parts.length !== 3) return { ok: false, error: `A JWT has three dot-separated parts (header.payload.signature), but this has ${parts.length}.` };
   const header = decodeJsonSegment(parts[0], 'header');

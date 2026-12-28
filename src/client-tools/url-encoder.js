@@ -8,14 +8,19 @@ const OPS = {
   decodeURI: { fn: decodeURI, label: 'decodeURI', help: 'Decodes %XX sequences except those that stand for reserved characters such as %2F, %3F and %23.' },
 };
 
+// Only these schemes have a default port in the URL Standard; javascript:, data:, mailto: and the like have none.
+const DEFAULT_PORT_SCHEMES = new Set(['http:', 'https:', 'ftp:', 'ws:', 'wss:']);
+
 /** Offset of the first malformed percent escape: a "%" without two hex digits, or a run of escapes that is not valid UTF-8. */
 function findBadEscape(text) {
   const lone = /%(?![0-9A-Fa-f]{2})/.exec(text);
-  if (lone) return { at: lone.index, reason: 'A "%" must be followed by two hexadecimal digits.' };
+  let run = null;
   for (const m of text.matchAll(/(?:%[0-9A-Fa-f]{2})+/g)) {
-    try { decodeURIComponent(m[0]); } catch { return { at: m.index, reason: `The escapes "${m[0].slice(0, 30)}${m[0].length > 30 ? '…' : ''}" are not a valid UTF-8 byte sequence.` }; }
+    try { decodeURIComponent(m[0]); } catch { run = { at: m.index, reason: `The escapes "${m[0].slice(0, 30)}${m[0].length > 30 ? '…' : ''}" are not a valid UTF-8 byte sequence.` }; break; }
   }
-  return null;
+  // Report whichever comes first in the text; checking the lone "%" first used to hide an earlier invalid run.
+  if (lone && (!run || lone.index < run.at)) return { at: lone.index, reason: 'A "%" must be followed by two hexadecimal digits.' };
+  return run;
 }
 
 export default function run({ text, operation = 'encodeURIComponent' }) {
@@ -37,7 +42,7 @@ export default function run({ text, operation = 'encodeURIComponent' }) {
   let url = null;
   if (/^[a-z][a-z0-9+.-]*:/i.test(candidate)) { try { url = new URL(candidate); } catch { url = null; } }
   if (url) {
-    sections.push(kvSection('URL parts', [['Protocol', url.protocol, 'mono'], ['Username', url.username ? '(present, hidden)' : ''], ['Host', url.hostname, 'mono'], ['Port', url.port || `(default for ${url.protocol.replace(':', '')})`, 'mono'], ['Path', url.pathname, 'mono'], ['Query', url.search, 'mono'], ['Fragment', url.hash, 'mono'], ['Origin', url.origin === 'null' ? '' : url.origin, 'mono']]));
+    sections.push(kvSection('URL parts', [['Protocol', url.protocol, 'mono'], ['Username', url.username ? '(present, hidden)' : ''], ['Host', url.hostname, 'mono'], ['Port', url.port || (DEFAULT_PORT_SCHEMES.has(url.protocol) ? `(default for ${url.protocol.replace(':', '')})` : ''), 'mono'], ['Path', url.pathname, 'mono'], ['Query', url.search, 'mono'], ['Fragment', url.hash, 'mono'], ['Origin', url.origin === 'null' ? '' : url.origin, 'mono']]));
     const params = [...url.searchParams].map(([name, value], i) => ({ n: i + 1, name, value }));
     if (params.length) sections.push(tableSection('Query parameters', [{ key: 'n', label: '#', num: true }, { key: 'name', label: 'Name', mono: true }, { key: 'value', label: 'Value (decoded)', mono: true }], params));
     if (url.search.includes('+')) findings.push(finding('info', 'The query contains "+"', { evidence: 'In query strings "+" means a space (form encoding), so it is decoded as a space in the table above. In a path it is a literal plus.' }));

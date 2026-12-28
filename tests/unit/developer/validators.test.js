@@ -46,7 +46,7 @@ test('JSON: errors have exact line and column', () => {
   assert.equal(err(''), '1:1 The input is empty: JSON needs a value.');
   assert.equal(err('  \n '), '2:2 The input is empty: JSON needs a value.');
   assert.equal(err('{"a" 1}'), '1:6 Expected ":" after the property name but found "1".');
-  assert.equal(err(`${'['.repeat(600)}`).startsWith('1:514 Nesting is deeper than 512'), true);
+  assert.equal(err(`${'['.repeat(600)}`).startsWith('1:513 Nesting is deeper than 512'), true);
 });
 
 test('JSON: agrees with JSON.parse about validity on a corpus', () => {

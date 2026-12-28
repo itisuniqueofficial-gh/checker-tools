@@ -10,7 +10,7 @@ export const NETWORK_TOOLS = [
     description: 'Check the reverse DNS (PTR) of an IPv4 or IPv6 address and verify forward-confirmed reverse DNS, which mail servers require.',
     fields: [F.ip()], example: { ip: '8.8.8.8' }, expect: /dns\.google/i, limit: 20,
     about: 'Queries the PTR record for the address and looks each hostname up again to see whether it points back to the same IP (forward-confirmed reverse DNS).',
-    limits: ['Only public addresses have reverse DNS.', 'Only the first five PTR names are verified.'],
+    limits: ['Only public addresses have reverse DNS.', 'Only the first five PTR names are verified.', 'Addresses are compared by value, so different spellings of one IPv6 address and IPv4-mapped forms (::ffff:1.1.1.1) match. Dotted quads with leading zeros are refused as ambiguous.', 'A forward lookup that fails or times out is shown as could not check, not as a mismatch.'],
     related: ['ip', 'asn-lookup', 'spf-checker', 'port-availability-checker'],
   },
   {
@@ -20,7 +20,7 @@ export const NETWORK_TOOLS = [
     fields: [{ name: 'query', label: 'AS number or IP address', type: 'text', kind: 'asnOrIp', placeholder: 'AS15169 or 8.8.8.8', required: true }],
     example: { query: 'AS13335' }, expect: /AS13335/, limit: 15,
     about: 'For an IP address it combines Team Cymru\'s origin-AS DNS service with the RDAP registration of the network block. For an AS number it asks RIPEstat for the holder and the prefixes currently announced and Team Cymru for the registry data.',
-    limits: ['Prefix lists are limited to what RIPEstat has seen in routing data.', 'Country values are registration countries, not physical locations.'],
+    limits: ['Prefix lists are limited to what RIPEstat has seen in routing data.', 'Country values are registration countries, not physical locations.', 'Reserved, private-use and documentation AS numbers are labelled but still looked up; the sources may have no data for them.'],
     related: ['ip', 'ip-geolocation', 'rdap'],
   },
   {
@@ -39,7 +39,7 @@ export const NETWORK_TOOLS = [
     fields: [F.domain(), F.checkbox('resolve', 'Check which names currently resolve', { default: true, hint: 'Runs one DNS lookup per name, up to the limit shown in the result.' })],
     example: { domain: 'iana.org', resolve: true }, expect: /subdomain/i, limit: 6,
     about: 'Asks Cert Spotter for names in public certificates, falling back to HackerTarget and crt.sh, then resolves the names over DNS-over-HTTPS.',
-    limits: ['Only subdomains that appear in certificates or the passive DNS dataset are found; the list is never complete.', 'Resolution is checked for a limited number of names per request.', 'Data sources are free and rate limited.'],
+    limits: ['Only subdomains that appear in certificates or the passive DNS dataset are found; the list is never complete.', 'Cert Spotter returns 100 certificates per page, oldest first. Up to three pages are read when the request limit allows; if more exist, the result says the list is cut off and newer names may be missing.', 'A name that is a CNAME to a non-existent target is shown as a dangling CNAME and raised as a finding.', 'Resolution is checked for a limited number of names per request.', 'Data sources are free and rate limited.'],
     related: ['reverse-ip-lookup', 'records', 'dnssec-checker'],
   },
   {
@@ -49,7 +49,7 @@ export const NETWORK_TOOLS = [
     fields: [{ name: 'target', label: 'IP address or domain', type: 'text', kind: 'ipOrDomain', placeholder: '8.8.8.8 or example.com', required: true }],
     example: { target: '8.8.8.8' }, expect: /domain/i, limit: 6,
     about: 'Resolves a domain to its IP when needed, then queries the HackerTarget passive DNS index for names seen on that address.',
-    limits: ['The dataset is incomplete and can include sites that moved away.', 'The free quota of the provider is limited; the tool says so when it runs out.', 'CDN addresses host huge numbers of unrelated sites.'],
+    limits: ['The dataset is incomplete and can include sites that moved away.', 'A provider error message is reported as the provider being unavailable, never as "no domains found".', 'The free quota of the provider is limited; the tool says so when it runs out.', 'CDN addresses host huge numbers of unrelated sites.'],
     related: ['subdomain-checker', 'asn-lookup', 'reverse-dns-checker'],
   },
   {
@@ -58,7 +58,7 @@ export const NETWORK_TOOLS = [
     description: 'Look up MX records, resolve each mail server\'s IPv4 and IPv6 addresses and detect CNAME or IP targets, missing addresses and the mail provider.',
     fields: [F.domain()], example: { domain: 'github.com' }, expect: /MX/, limit: 15,
     about: 'Reads the MX records, sorts them by priority and resolves A, AAAA and CNAME for each target.',
-    limits: ['Only DNS is checked. SMTP connections on port 25 are blocked on this platform.', 'Mail provider names are inferred from hostnames.'],
+    limits: ['Only DNS is checked. SMTP connections on port 25 are blocked on this platform.', 'Mail provider names are inferred from hostnames.', 'A domain without MX is judged by its A and AAAA records (implicit MX). A null MX mixed with other MX records is flagged.'],
     related: ['email-security-checker', 'spf-checker', 'records'],
   },
   {
@@ -67,7 +67,7 @@ export const NETWORK_TOOLS = [
     description: 'Validate a domain\'s DNSSEC chain of trust: DS-to-DNSKEY digest verification, key tags, algorithms and resolver-authenticated answers.',
     fields: [F.domain()], example: { domain: 'cloudflare.com' }, expect: /DS/, limit: 15,
     about: 'Recomputes each DS digest from the zone\'s DNSKEY records and compares it with the DS published at the parent, then shows what two validating resolvers report.',
-    limits: ['RRSIG signature validity and expiry are validated by the resolvers, not by this tool.', 'Digest types that cannot be computed here (such as GOST) are shown as such.'],
+    limits: ['RRSIG signature validity and expiry are validated by the resolvers, not by this tool.', 'Digest types that cannot be computed here (such as GOST) are shown as not verifiable, not as broken.', 'The AD flag shown is the one on an A-record answer for the domain name itself, not on the DNSKEY or DS answers.', 'A failed DNSKEY or DS lookup gives a could-not-be-determined result.'],
     related: ['dnssec-checker', 'nameservers', 'rdap'],
   },
   {
@@ -75,8 +75,8 @@ export const NETWORK_TOOLS = [
     summary: 'See when a domain expires, its registrar and status flags, from RDAP.',
     description: 'Check a domain\'s expiration date, registration date, registrar and EPP status codes from the registry\'s RDAP service.',
     fields: [F.domain()], example: { domain: 'example.com' }, expect: /expire/i, limit: 10,
-    about: 'Queries the authoritative RDAP server for the TLD and reports the expiration event, registrar, nameservers and status with a countdown and warnings.',
-    limits: ['Only TLDs that publish RDAP are supported; classic WHOIS on port 43 cannot be queried.', 'Some registries redact or omit dates.', 'The date is what the registry publishes; a renewal in progress may not show yet.'],
+    about: 'Queries the authoritative RDAP server for the TLD and reports the expiration event, registrar, nameservers and status with a countdown and warnings. For a subdomain it retries with parent names (down to two labels) and says which name was queried.',
+    limits: ['Only TLDs that publish RDAP are supported; classic WHOIS on port 43 cannot be queried.', 'There is no public-suffix list: a name is looked up as typed, and on a not-found answer with more than two labels the first label is removed and the lookup repeated. Under suffixes such as co.uk the queried name may not be the registrable domain.', 'Some registries redact or omit dates; a redacted or non-date value is reported as not published.', 'The date is what the registry publishes; a renewal in progress may not show yet.'],
     related: ['rdap', 'nameservers', 'dnssec-checker'],
   },
   {
@@ -91,10 +91,10 @@ export const NETWORK_TOOLS = [
   {
     id: 'ip-reputation-checker', sources: 'DNSBLs via DoH (SpamCop, UCEPROTECT, PSBL, S5H), Tor Project exit list, blocklist.de API; AbuseIPDB only with ABUSEIPDB_API_KEY', short: 'IP reputation', icon: 'ban', title: 'IP Reputation Checker',
     summary: 'Check an IP against spam blocklists, Tor exit nodes and abuse reports.',
-    description: 'Check an IPv4 address against DNS blocklists (SpamCop, UCEPROTECT, PSBL, S5H), the Tor exit list, blocklist.de and AbuseIPDB when configured.',
+    description: 'Check an IP address against DNS blocklists (IPv4 only), the Tor exit list, blocklist.de and AbuseIPDB when configured. Unavailable sources are never counted as clean.',
     fields: [F.ip()], example: { ip: '8.8.8.8' }, expect: /source/i, limit: 8,
     about: 'Queries several independent reputation sources and lists which ones flagged the address, which were clear and which were unavailable. Unavailable sources are never counted as clean.',
-    limits: ['Spamhaus does not answer queries via public resolvers and is not included.', 'AbuseIPDB is used only when the deployment has an API key.', 'DNS blocklists cover IPv4 only.', 'Not being listed does not mean an IP is trustworthy.'],
+    limits: ['Spamhaus does not answer queries via public resolvers and is not included.', 'AbuseIPDB is used only when the deployment has an API key.', 'DNS blocklists and the Tor exit list cover IPv4 only; for an IPv6 address they are reported as unavailable, not as clean. IPv4-mapped IPv6 addresses are checked as IPv4.', 'A source that answers in an unexpected format (for example an HTML page) is reported as unavailable.', 'Not being listed does not mean an IP is trustworthy.'],
     related: ['ip-geolocation', 'reverse-dns-checker', 'email-security-checker'],
   },
   {

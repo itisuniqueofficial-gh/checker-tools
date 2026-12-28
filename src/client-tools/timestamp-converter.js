@@ -1,5 +1,5 @@
 import { finding, kvSection, makeReport } from '../core/report.js';
-import { civilInZone, dayOfYear, formatInZone, formatRfc2822, isLeapYear, isoWeek, isValidZone, parseInstant, relativeTime } from '../engines/time.js';
+import { civilInZone, dayOfYear, formatInZone, formatRfc2822, formatOffsetSeconds, isLeapYear, isoWeek, isValidZone, parseInstant, relativeTime } from '../engines/time.js';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -25,7 +25,7 @@ export default function run({ input = '', zone = 'UTC', unit = 'auto' }, { now =
       kvSection('Unix timestamp', [['Seconds', Math.floor(ms / 1000), 'mono'], ['Milliseconds', ms, 'mono'], ['Microseconds', `${BigInt(ms) * 1000n}`, 'mono'], ['Nanoseconds', `${BigInt(ms) * 1000000n}`, 'mono']]),
       kvSection(`Calendar (${zone})`, [
         ['Weekday', WEEKDAYS[inZone.weekday]], ['Day of year', `${dayOfYear(inZone.year, inZone.month, inZone.day)} of ${isLeapYear(inZone.year) ? 366 : 365}`], ['ISO week', `${week.weekYear}-W${String(week.week).padStart(2, '0')}`], ['Leap year', isLeapYear(inZone.year) ? 'Yes' : 'No'],
-        ['UTC offset', `${inZone.offsetMinutes >= 0 ? '+' : '-'}${String(Math.trunc(Math.abs(inZone.offsetMinutes) / 60)).padStart(2, '0')}:${String(Math.abs(inZone.offsetMinutes) % 60).padStart(2, '0')}`], ['UTC calendar date', `${utc.year}-${String(utc.month).padStart(2, '0')}-${String(utc.day).padStart(2, '0')}`],
+        ['UTC offset', formatOffsetSeconds(inZone.offsetSeconds)], ['UTC calendar date', `${utc.year}-${String(utc.month).padStart(2, '0')}-${String(utc.day).padStart(2, '0')}`],
       ]),
     ],
     notes: ['Unix timestamps count seconds since 1970-01-01T00:00:00Z and ignore leap seconds. Precision is one millisecond.', 'Time zone rules come from your browser\'s copy of the IANA time zone database.'],

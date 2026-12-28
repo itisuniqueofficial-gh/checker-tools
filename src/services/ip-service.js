@@ -3,7 +3,7 @@
 // caller's own address, Cloudflare's request metadata.
 import { LIMITS } from '../core/constants.js';
 import { AppError } from '../core/error-handler.js';
-import { classifyIp, cidrContains, ipVersion } from '../core/validators.js';
+import { classifyIp, cidrContains, ipToBytes, ipVersion } from '../core/validators.js';
 import { readLimitedJson } from '../core/http-util.js';
 import { queryDns, reverseName } from './dns-service.js';
 import { getBootstrap, rdapFetch, parseVcard } from './rdap-service.js';
@@ -62,6 +62,10 @@ const settle = async (p) => {
 
 /** @param {string} ip normalised IP literal */
 export async function lookupIp(ip, { cf, ...opts } = {}) {
+  // An IPv4-mapped IPv6 address (::ffff:8.8.8.8) is routed, registered and delegated as its IPv4 address; querying the IPv6
+  // zones for it would report a made-up "no origin AS".
+  const bytes = ipToBytes(ip);
+  if (bytes?.length === 16 && bytes.slice(0, 10).every((x) => x === 0) && bytes[10] === 0xff && bytes[11] === 0xff) ip = bytes.slice(12).join('.');
   const cls = classifyIp(ip);
   if (!cls) throw new AppError('INVALID_INPUT', 'Enter a valid IPv4 or IPv6 address.', 400);
   const base = { ip, version: cls.version, public: cls.public, classification: cls.category };

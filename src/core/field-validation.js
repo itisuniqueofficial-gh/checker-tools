@@ -16,7 +16,9 @@ export function validateField(field, raw) {
   const text = raw === undefined || raw === null ? '' : String(raw);
   const trimmed = field.type === 'textarea' ? text : text.trim();
   if (field.type === 'checkbox') {
-    const on = TRUE.has(trimmed.toLowerCase());
+    // An absent parameter takes the field's default (API callers that omit it get what the form shows); an explicit empty
+    // or "false" value is off.
+    const on = raw === undefined || raw === null ? Boolean(field.default) : TRUE.has(trimmed.toLowerCase());
     if (field.required && !on) return { ok: false, error: `${label} must be confirmed.` };
     return { ok: true, value: on };
   }
