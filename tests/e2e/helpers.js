@@ -41,16 +41,16 @@ export const ROUTES = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/<
 
 /** Real inputs for every tool (queries go to real public services). */
 export const TOOL_CASES = [
-  { path: '/dns-checker/', fill: { name: 'cloudflare.com', legacy: true }, expect: /A records/ },
-  { path: '/whois-rdap-lookup/', fill: { name: 'example.org', legacy: true }, expect: /Registrar/ },
-  { path: '/dns-records-checker/', fill: { name: 'cloudflare.com', legacy: true }, expect: /Records/ },
-  { path: '/http-headers-checker/', fill: { url: 'https://example.com', legacy: true }, expect: /Security headers/ },
-  { path: '/http-status-checker/', fill: { url: 'http://github.com', legacy: true }, expect: /Redirect chain/ },
-  { path: '/ssl-certificate-checker/', fill: { host: 'github.com', legacy: true }, expect: /Leaf certificate/ },
-  { path: '/nameserver-checker/', fill: { name: 'cloudflare.com', legacy: true }, expect: /Authoritative nameservers/ },
-  { path: '/ip-lookup/', fill: { ip: '8.8.8.8', legacy: true }, expect: /AS15169/ },
-  { path: '/cname-checker/', fill: { name: 'www.github.com', legacy: true }, expect: /CNAME chain/ },
-  { path: '/dns-propagation-checker/', fill: { name: 'example.com', legacy: true }, expect: /answers for example\.com/ },
+  { path: '/dns-checker/', fill: { name: 'cloudflare.com' }, expect: /A records/, legacy: true },
+  { path: '/whois-rdap-lookup/', fill: { name: 'example.org' }, expect: /Registrar/, legacy: true },
+  { path: '/dns-records-checker/', fill: { name: 'cloudflare.com' }, expect: /Records/, legacy: true },
+  { path: '/http-headers-checker/', fill: { url: 'https://example.com' }, expect: /Security headers/, legacy: true },
+  { path: '/http-status-checker/', fill: { url: 'http://github.com' }, expect: /Redirect chain/, legacy: true },
+  { path: '/ssl-certificate-checker/', fill: { host: 'github.com' }, expect: /Leaf certificate/, legacy: true },
+  { path: '/nameserver-checker/', fill: { name: 'cloudflare.com' }, expect: /Authoritative nameservers/, legacy: true },
+  { path: '/ip-lookup/', fill: { ip: '8.8.8.8' }, expect: /AS15169/, legacy: true },
+  { path: '/cname-checker/', fill: { name: 'www.github.com' }, expect: /CNAME chain/, legacy: true },
+  { path: '/dns-propagation-checker/', fill: { name: 'example.com' }, expect: /answers for example\.com/, legacy: true },
   // one representative of every other category (server tools hit real services; the word counter runs in the browser)
   { path: '/redirect-checker/', fill: { url: 'http://github.com' }, expect: /Request chain/ },
   { path: '/meta-tag-checker/', fill: { url: 'https://example.org' }, expect: /Essentials/ },

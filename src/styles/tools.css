@@ -103,7 +103,9 @@
 /* Documentation under the tool */
 .tool-docs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
+  overflow-wrap: anywhere;
   margin-block-start: var(--space-10);
 }
 
@@ -135,6 +137,7 @@
 .plain-list li {
   padding-block: var(--space-1);
   overflow-wrap: anywhere;
+  font-size: var(--font-size-sm);
 }
 
 .finding {
@@ -144,12 +147,7 @@
   border-block-end: var(--border);
 }
 
-.finding:first-child {
-  padding-block-start: 0;
-}
-
 .finding:last-child {
-  padding-block-end: 0;
   border-block-end: 0;
 }
 
@@ -231,8 +229,14 @@
   list-style: none;
 }
 
+.tool-chips li {
+  max-width: 100%;
+}
+
 .tool-chips a {
   display: inline-flex;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   gap: var(--space-2);
   align-items: center;
   min-height: var(--target-min);
@@ -271,9 +275,4 @@
 
 .check-single {
   min-height: var(--target-min);
-}
-
-.plain-list li,
-.tool-list .text-muted {
-  font-size: var(--font-size-sm);
 }

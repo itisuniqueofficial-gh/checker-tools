@@ -31,7 +31,7 @@ Every other server tool is defined in `src/catalog/` and served by one route, `G
 | DNS & Network | Reverse DNS, ASN (RIPEstat, Team Cymru), IP Geolocation (ipwho.is, ipapi.co, ipinfo.io), Subdomains (Cert Spotter, HackerTarget, crt.sh), Reverse IP (HackerTarget), MX, DNSSEC Validator, Domain Expiry (RDAP), IPv6, IP Reputation (SpamCop, UCEPROTECT, PSBL, S5H, Tor exit list, blocklist.de, optional AbuseIPDB), Port Availability (authorization required) | Named providers, shown in every result |
 | AI & Crawler | AI Crawler Access, robots.txt AI Rules, llms.txt, Structured Data, Search Indexability, Googlebot Access, Bingbot Access, Meta Tags (social) Preview | robots.txt, llms.txt, headers and markup |
 
-The Developer category (JSON/YAML/XML/HTML/CSS/JS validators, JWT, Base64, URL encoding, hashes, UUID, regex, timestamps, cron, HTML entities; all browser-only) is in progress and is published only when its tools are complete.
+**Developer tools run only in your browser** (nothing is uploaded or put in the URL): JSON, YAML (js-yaml), XML, HTML structure (own checker: html-validate needs `unsafe-eval`, which the CSP forbids), CSS (css-tree) and JavaScript (acorn, never executed) validators, JWT decoder (signature verified with WebCrypto only when you paste a key), Base64, URL encoder, hashes (SHA via WebCrypto, MD5 labelled legacy), UUID v4/v7, regex tester (runs in a Web Worker with a 1.5 s timeout), timestamp converter, cron parser and HTML entities. Libraries are bundled at build time into same-origin files under `/assets/<hash>/js/vendor/`.
 
 ### Configuration (optional)
 
