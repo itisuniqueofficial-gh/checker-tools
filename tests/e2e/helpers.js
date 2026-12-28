@@ -34,6 +34,9 @@ export const findOverlaps = () => {
 };
 
 /** Routes come from the generated sitemap, so new pages are covered automatically. */
+/** Local-only: a distinct client address per worker stops the local per-client API rate limit from interfering. Cloudflare rejects spoofed CF-Connecting-IP headers, so it is never sent to a live site. */
+export const clientIpHeaders = (n) => (process.env.PW_BASE_URL ? {} : { 'cf-connecting-ip': `198.51.100.${n}` });
+
 export const ROUTES = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>https?:\/\/[^/]+(\/[^<]*)<\/loc>/g)].map((m) => m[1]);
 
 /** Real inputs for every tool (queries go to real public services). */
@@ -59,11 +62,11 @@ const ignorable = (text) => REMOTE && CLOUDFLARE_INJECTED.some((re) => re.test(t
 
 export function watchConsole(page) {
   const errors = [];
-  const add = (text) => { if (!ignorable(text)) errors.push(text); };
-  page.on('console', (m) => { if (m.type() === 'error') add(`console: ${m.text()}`); });
-  page.on('pageerror', (e) => add(`pageerror: ${e.message}`));
-  page.on('requestfailed', (r) => { if (!r.failure()?.errorText.includes('ABORTED')) add(`requestfailed: ${r.url()} ${r.failure()?.errorText}`); });
-  page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/api/')) add(`http ${r.status()}: ${r.url()}`); });
+  const add = (label, raw) => { if (!ignorable(raw)) errors.push(`${label}: ${raw}`); };
+  page.on('console', (m) => { if (m.type() === 'error') add('console', m.text()); });
+  page.on('pageerror', (e) => add('pageerror', e.message));
+  page.on('requestfailed', (r) => { if (!r.failure()?.errorText.includes('ABORTED')) add('requestfailed', `${r.url()} ${r.failure()?.errorText}`); });
+  page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/api/')) add('http', `${r.status()}: ${r.url()}`); });
   return errors;
 }
 

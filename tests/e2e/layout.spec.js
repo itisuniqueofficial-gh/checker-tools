@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { ROUTES, VIEWPORTS, TOOL_CASES, watchConsole, runTool, findOverlaps } from './helpers.js';
+import { ROUTES, VIEWPORTS, TOOL_CASES, watchConsole, runTool, findOverlaps, clientIpHeaders } from './helpers.js';
 
 for (const [i, vp] of VIEWPORTS.entries()) {
   test.describe(`layout at ${vp.name} (${vp.width}x${vp.height})`, () => {
     // A distinct client address per viewport keeps the local per-client API rate limit from interfering.
-    test.use({ viewport: { width: vp.width, height: vp.height }, extraHTTPHeaders: { 'cf-connecting-ip': `198.51.100.${i + 10}` } });
+    test.use({ viewport: { width: vp.width, height: vp.height }, extraHTTPHeaders: clientIpHeaders(i + 10) });
 
     test('every page: no horizontal overflow, no console errors, landmarks present', async ({ page }) => {
       const errors = watchConsole(page);
