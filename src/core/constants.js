@@ -3,7 +3,6 @@
 export const SITE = {
   name: 'Checker Tools',
   url: 'https://checker.itisuniqueofficial.com',
-  repo: 'https://github.com/itisuniqueofficial-gh/checker-tools',
   description: 'Free DNS, RDAP, HTTP, TLS and IP diagnostic tools that run real queries.',
 };
 

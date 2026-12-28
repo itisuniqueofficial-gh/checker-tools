@@ -1,6 +1,7 @@
 // Renders the shared report format (src/core/report.js) as DOM. One renderer for every checker tool.
 import { h, icon } from '../core/dom.js';
 import { badge, block, kvList, resultsTable } from './results-table.js';
+import { copyText } from './notifications.js';
 
 const STATUS = {
   pass: { label: 'Pass', kind: 'ok', alert: 'success', icon: 'circle-check' },
@@ -55,7 +56,11 @@ export function renderReport(report) {
     report.vantage ? `from ${report.vantage}` : null, report.durationMs != null ? `${report.durationMs} ms` : null].filter(Boolean).join(' · ');
   if (meta) nodes.push(h('p', { class: 'result-meta' }, meta));
   if (report.findings?.length) nodes.push(findingsBlock(report.findings));
-  for (const s of report.sections || []) nodes.push(block(s.title, sectionBody(s)));
+  for (const s of report.sections || []) {
+    // code output (JSON, formatted XML, hashes, policies) gets its own copy button that copies exactly that text
+    const copy = s.type === 'code' ? h('button', { type: 'button', class: 'btn', 'aria-label': `Copy ${s.title}`, onclick: () => copyText(s.text, `${s.title} copied`) }, icon('copy'), h('span', {}, 'Copy')) : null;
+    nodes.push(block(s.title, sectionBody(s), copy));
+  }
   if (report.unavailable?.length) {
     nodes.push(block('Could not be determined', h('ul', { class: 'plain-list' }, report.unavailable.map((u) => h('li', {}, h('strong', {}, `${u.what}: `), u.reason)))));
   }
@@ -63,5 +68,5 @@ export function renderReport(report) {
     nodes.push(block('Data sources', h('ul', { class: 'plain-list' }, report.providers.map((p) => h('li', {}, h('strong', {}, p.name), p.status ? ` (${p.status})` : '', p.note ? `: ${p.note}` : '')))));
   }
   for (const n of report.notes || []) nodes.push(h('p', { class: 'result-meta' }, n));
-  return h('div', {}, nodes);
+  return h('div', { class: 'report' }, nodes);
 }

@@ -121,13 +121,13 @@ test.describe('target size (WCAG 2.5.8) and reduced motion', () => {
     });
   }
 
-  test('reduced motion disables the spinner animation', async ({ page }) => {
+  test('reduced motion stops the loading bar animation', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.route('**/api/dns*', async (r) => { await new Promise((res) => setTimeout(res, 800)); await r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"query":{"name":"x"},"results":[]}' }); });
     await page.goto('/dns-checker/');
     await page.fill('[name=name]', 'example.com');
     await page.click('#submit-btn');
-    const anim = await page.locator('.spinner').evaluate((el) => getComputedStyle(el).animationName);
+    const anim = await page.locator('.loading-bar').evaluate((el) => getComputedStyle(el, '::before').animationName);
     expect(anim).toBe('none');
   });
 });

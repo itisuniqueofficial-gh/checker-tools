@@ -1,5 +1,4 @@
-/* Shared components: buttons, badges, alerts, states, cards, toasts, icons. */
-
+/* Shared components: icons, buttons, badges, alerts, loading/empty states, cards, search, toasts, skip link. */
 .icon {
   display: inline-block;
   flex: none;
@@ -16,45 +15,44 @@
   overflow: hidden;
 }
 
-/* Buttons */
+/* Buttons: one primary action per form; secondary buttons are outlined. Every button is at least 44px tall. */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--control-height);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--button-padding-inline);
   color: var(--color-text);
   font-weight: var(--font-weight-semibold);
-  line-height: 1.25;
-  text-decoration: none;
-  background: var(--color-background);
+  line-height: var(--line-height-tight);
+  background: var(--color-surface);
   border: var(--border-strong);
-  border-radius: var(--radius-md);
-  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  border-radius: var(--radius-control);
+  transition: color var(--duration-fast), background-color var(--duration-fast), border-color var(--duration-fast);
 }
 
 .btn:hover {
   color: var(--color-text);
+  text-decoration: none;
   background: var(--color-surface-muted);
 }
 
+.btn:active {
+  background: var(--color-border);
+}
+
 .btn-primary {
-  color: var(--color-on-primary);
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
-.btn-primary:hover {
-  color: var(--color-on-primary);
-  background: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
-}
-
-.btn-sm {
-  min-height: 2.25rem;
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--font-size-sm);
+.btn-primary:hover,
+.btn-primary:active {
+  color: var(--color-on-accent);
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
 }
 
 .btn:disabled {
@@ -63,68 +61,77 @@
 }
 
 .link-button {
-  min-height: 1.75rem;
+  min-height: var(--control-height);
   padding: 0 var(--space-1);
-  color: var(--color-primary);
-  font-size: var(--font-size-sm);
-  text-decoration: underline;
+  color: var(--color-accent);
+  font-weight: var(--font-weight-medium);
   background: none;
   border: 0;
 }
 
 .link-button:hover {
-  color: var(--color-primary-hover);
+  color: var(--color-accent-hover);
+  text-decoration: underline;
 }
 
-/* Badges: always carry text, colour is secondary */
+/* Badges (status indicators) always carry text; colour is a secondary signal */
 .badge {
   display: inline-block;
   padding: 0 var(--space-2);
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
-  font-weight: var(--font-weight-bold);
-  line-height: 1.5;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-base);
   white-space: nowrap;
   background: var(--color-surface-muted);
-  border: var(--border-width) solid transparent;
-  border-radius: var(--radius-pill);
+  border: var(--border);
+  border-radius: var(--radius-control);
 }
 
 .badge-success {
   color: var(--color-success);
   background: var(--color-success-bg);
+  border-color: var(--color-success-border);
 }
 
 .badge-warning {
   color: var(--color-warning);
   background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
 }
 
 .badge-danger {
   color: var(--color-danger);
   background: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
 }
 
-/* Alerts: one component for notes, validation errors and failures */
+/* Alerts: notes, validation errors, failures and result summaries */
 .alert {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   color: var(--color-text);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-base);
   background: var(--color-info-bg);
   border: var(--border-width) solid var(--color-info-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-box);
 }
 
 .alert > .icon {
-  margin-block-start: 0.2em;
+  margin-block-start: var(--space-1);
 }
 
-.alert p {
-  margin: 0;
+/* the text column must be able to shrink below an unbreakable URL or hash */
+.alert > :not(.icon) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.alert-success {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
 }
 
 .alert-warning {
@@ -144,86 +151,137 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* Empty and loading states */
+.alert-next {
+  color: var(--color-text);
+}
+
+/* Loading and empty states share the box shape so switching between them does not shift the layout */
 .state {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-5) var(--space-4);
+  min-height: 5rem;
+  padding: var(--space-4) var(--box-padding);
   color: var(--color-text-muted);
-  background: var(--color-background);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-box);
 }
 
-.state p {
-  margin: 0;
-}
-
-.spinner {
+/* indeterminate progress bar: functional, not decorative, and stopped for reduced motion */
+.loading-bar {
+  position: relative;
   flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-  border: 2px solid var(--color-border);
-  border-top-color: var(--color-primary);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  width: var(--space-8);
+  height: var(--space-1);
+  overflow: hidden;
+  background: var(--color-border);
 }
 
-@keyframes spin {
+.loading-bar::before {
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  background: var(--color-accent);
+  animation: loading 0.9s ease-in-out infinite alternate;
+  content: "";
+}
+
+@keyframes loading {
   to {
-    transform: rotate(360deg);
+    transform: translateX(100%);
   }
 }
 
-/* Cards (home page tool grid) */
-.tool-grid {
+/* Search: a labelled search field with a live result count and an empty state */
+.search-box {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-  gap: var(--space-3);
-  padding: 0;
+  gap: var(--space-2);
+}
+
+.search-box .input {
+  max-width: 48rem;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   list-style: none;
 }
 
-.tool-card {
-  background: var(--color-background);
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
   border: var(--border);
-  border-radius: var(--radius-md);
-  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  border-radius: var(--radius-control);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast);
 }
 
-.tool-card:hover {
-  background: var(--color-primary-soft);
-  border-color: var(--color-info-border);
+.chip:hover {
+  text-decoration: none;
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+/* Cards: the one list component for tools and categories (home, hubs, tools index, related tools) */
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--card-min)), 1fr));
+  gap: var(--space-3);
+  list-style: none;
 }
 
 .tool-card a {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
   gap: var(--space-1) var(--space-3);
   height: 100%;
   padding: var(--space-4);
   color: inherit;
+  font-weight: var(--font-weight-regular);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-box);
+  transition: border-color var(--duration-fast), background-color var(--duration-fast);
+}
+
+.tool-card a:hover {
   text-decoration: none;
-  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
 }
 
 .tool-card .icon {
-  grid-row: span 2;
-  margin-block-start: 0.15rem;
-  color: var(--color-primary);
-  font-size: 1.25rem;
+  grid-row: span 3;
+  margin-block-start: var(--space-1);
+  color: var(--color-accent);
 }
 
 .tool-card h3 {
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-snug);
+  color: var(--color-accent);
 }
 
 .tool-card p {
+  margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+}
+
+.tool-card .card-meta {
+  padding-block-start: var(--space-2);
+  color: var(--color-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+/* category cards and lists of five or six (related tools): wider cards, so rows come out as 3 + 3 or 3 + 2
+   instead of leaving a single orphan card on a row of four */
+.tool-grid-wide,
+.tool-grid:has(> li:nth-child(5)):not(:has(> li:nth-child(7))) {
+  --card-min: 20rem;
 }
 
 /* Toasts */
@@ -232,8 +290,7 @@
   right: var(--space-3);
   bottom: var(--space-3);
   z-index: var(--z-toast);
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--space-2);
   max-width: min(24rem, calc(100vw - 1.5rem));
 }
@@ -243,7 +300,7 @@
   color: var(--color-toast-text);
   font-size: var(--font-size-sm);
   background: var(--color-toast-bg);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
 }
 
 .toast-error {
@@ -256,9 +313,9 @@
   left: var(--space-2);
   z-index: var(--z-skip);
   padding: var(--space-2) var(--space-3);
-  background: var(--color-background);
-  border: 2px solid var(--color-primary);
-  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-accent);
+  border-radius: var(--radius-control);
 }
 
 .skip-link:focus {

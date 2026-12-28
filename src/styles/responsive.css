@@ -1,30 +1,47 @@
 /*
- * Viewport breakpoints, mobile-first. Every min-width media query in the project lives here so
- * they cannot conflict. Component base styles describe the narrowest layout.
- * sm 40rem (large phones) · md 56rem (tablets landscape, dropdown menu) · lg 72rem · xl 96rem
+ * Every min-width media query lives here (mobile first; base styles describe 320px). The values match the
+ * --bp-* tokens: sm 40rem (640px), md 48rem (768px, tablet gutter and box padding, inline forms),
+ * lg 64rem (1024px, desktop gutter, dropdown menu). Grids use auto-fit, so they need no breakpoints.
  */
 @media (min-width: 40rem) {
-  .menu-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  }
-
-  .menu-list {
-    grid-template-columns: 1fr;
-  }
-
   .header-link {
     display: inline-flex;
   }
 
-  .tool-panel {
-    padding: var(--space-5);
+  .code-example {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  /* the header links carry their own 12px padding: trim the box padding so the last link's text lines up with the
+     page content edge, as the logo does on the left (16px - 12px) */
+  .header-bar {
+    padding-inline-end: var(--space-1);
+  }
+
+  .footer-bottom {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    align-items: center;
+  }
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --gutter: var(--space-6);
+    --box-padding: var(--space-6);
+  }
+
+  /* 24px box padding - 12px link padding */
+  .header-bar {
+    padding-inline-end: var(--space-3);
   }
 
   .tool-form {
+    display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    display: flex;
-    gap: var(--space-4) var(--space-5);
+    gap: var(--space-4) var(--space-6);
   }
 
   .field {
@@ -41,42 +58,31 @@
     flex: 1 1 100%;
   }
 
-  .actions .btn {
+  .actions .btn,
+  .result-tools .btn {
     flex: 0 0 auto;
   }
 
-  .footer-bottom {
-    grid-template-columns: 1fr auto;
-    gap: var(--space-4);
-    align-items: center;
+  .menu-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
+
+  .menu-list {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (min-width: 56rem) {
-  /* the tools menu becomes an overlay dropdown under the header */
+@media (min-width: 64rem) {
+  :root {
+    --gutter: var(--space-8);
+  }
+
+  /* the menu becomes a dropdown box over the content, aligned with the header box (no shadow, stronger border) */
   .js .menu-panel {
     position: absolute;
-    inset-inline: 0;
+    inset-inline: var(--gutter);
     top: 100%;
     z-index: var(--z-dropdown);
-    box-shadow: var(--shadow-popover);
-    border-block-end: var(--border);
-  }
-
-  .tool-docs {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: var(--space-10);
-  }
-}
-
-@media (min-width: 72rem) {
-  .menu-grid {
-    gap: var(--space-4) var(--space-6);
-  }
-}
-
-@media (min-width: 96rem) {
-  :root {
-    --container-width: 80rem;
+    border-color: var(--color-border-strong);
   }
 }

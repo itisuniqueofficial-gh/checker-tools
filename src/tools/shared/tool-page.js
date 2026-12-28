@@ -74,8 +74,8 @@ export function mountTool(cfg) {
       const data = await apiGet(path, params, { signal: controller.signal });
       const text = cfg.toText(data);
       const tools = h('div', { class: 'result-tools' },
-        h('button', { type: 'button', class: 'btn btn-sm', onclick: () => copyText(text, 'Results copied') }, icon('copy'), h('span', {}, 'Copy results')),
-        h('button', { type: 'button', class: 'btn btn-sm', onclick: () => copyText(JSON.stringify(data, null, 2), 'JSON copied') }, icon('code'), h('span', {}, 'Copy JSON')));
+        h('button', { type: 'button', class: 'btn', onclick: () => copyText(text, 'Results copied') }, icon('copy'), h('span', {}, 'Copy results')),
+        h('button', { type: 'button', class: 'btn', onclick: () => copyText(JSON.stringify(data, null, 2), 'JSON copied') }, icon('code'), h('span', {}, 'Copy JSON')));
       setState('result', tools, cfg.render(data, values));
       const share = new URLSearchParams();
       for (const [k, v] of Object.entries(values)) if (typeof v === 'string' && v) share.set(k, v);
@@ -87,7 +87,7 @@ export function mountTool(cfg) {
       if (err?.name === 'AbortError') {
         setState('empty', emptyState('Request cancelled.'));
       } else if (err instanceof AppError) {
-        setState('error', errorState(err.status === 429 ? 'Rate limit reached' : 'The check could not be completed', err.message, err.code));
+        setState('error', errorState(err.status === 429 ? 'Rate limit reached' : 'The check could not be completed', err.message, err.code, err.status));
       } else {
         console.error(err);
         setState('error', errorState('Unexpected error', 'Something went wrong while showing the result.'));

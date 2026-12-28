@@ -1,59 +1,76 @@
-/* Tool pages: input panel, results region, result sections, key/value lists, documentation. */
-.tool-panel {
-  padding: var(--space-4);
-  background: var(--color-background);
-  border: var(--border);
-  border-radius: var(--radius-md);
+/* Tool pages: input box, results, result panels, report, key/value lists, findings, code blocks, help and docs. */
+.tool-panel > .alert {
+  margin-block-end: var(--space-4);
 }
 
 .results {
   min-width: 0;
-  margin-block-start: var(--space-6);
 }
 
 .results:focus {
   outline: none;
 }
 
+.results > * + * {
+  margin-block-start: var(--space-4);
+}
+
 .result-tools {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-block-end: var(--space-3);
 }
 
+/* on phones the copy/export buttons share rows evenly instead of stacking at their own widths */
+.result-tools .btn {
+  flex: 1 1 auto;
+}
+
+/* result panel: a box with a title bar */
 .result-block {
   min-width: 0;
-  margin-block-end: var(--space-4);
-  background: var(--color-background);
+  background: var(--color-surface);
   border: var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-box);
+}
+
+.result-block + .result-block {
+  margin-block-start: var(--space-4);
+}
+
+/* the shared report: summary, meta, findings and sections stacked with one gap */
+.report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.report .result-block + .result-block {
+  margin-block-start: 0;
 }
 
 .result-head {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--box-padding);
   border-block-end: var(--border);
 }
 
 .result-head h2 {
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-snug);
 }
 
 .result-body {
   min-width: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--box-padding) var(--box-padding);
   container-type: inline-size;
 }
 
 .result-meta {
-  margin-block-end: var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
@@ -62,14 +79,10 @@
   margin-block-end: var(--space-3);
 }
 
-/* Key / value lists */
-.kv {
-  margin: 0;
-}
-
+/* key / value list */
 .kv-row {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
   padding-block: var(--space-2);
   border-block-end: var(--border);
 }
@@ -84,13 +97,8 @@
 }
 
 .kv dd {
-  margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-line;
-}
-
-.kv dd.cell-code {
-  font-size: var(--font-size-mono);
 }
 
 @container (min-width: 32rem) {
@@ -100,62 +108,44 @@
   }
 }
 
-/* Documentation under the tool */
-.tool-docs {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-8);
-  overflow-wrap: anywhere;
-  margin-block-start: var(--space-10);
-}
-
-.related-list {
-  display: grid;
-  gap: var(--space-3);
-  padding: 0;
-  list-style: none;
-}
-
-.related-list li {
-  padding-inline-start: var(--space-3);
-  border-inline-start: 3px solid var(--color-border);
-}
-
-.related-list .text-muted {
-  display: block;
-  font-size: var(--font-size-sm);
-}
-
-/* Report view (shared by every checker tool) */
+/* findings and plain lists in reports */
 .finding-list,
 .plain-list {
-  margin: 0;
-  padding: 0;
   list-style: none;
 }
 
 .plain-list li {
   padding-block: var(--space-1);
   overflow-wrap: anywhere;
-  font-size: var(--font-size-sm);
 }
 
 .finding {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   padding-block: var(--space-3);
+  overflow-wrap: anywhere;
   border-block-end: var(--border);
 }
 
+.finding:first-child {
+  padding-block-start: 0;
+}
+
 .finding:last-child {
+  padding-block-end: 0;
   border-block-end: 0;
 }
 
 .finding-head {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
   align-items: center;
+  gap: var(--space-2);
+}
+
+.finding-head > strong {
+  min-width: 0;
 }
 
 .finding-line {
@@ -168,34 +158,48 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* code block: long JSON, headers and hashes wrap inside their own box, and very long output scrolls inside it */
 .code-block {
   max-height: 28rem;
-  margin: 0;
   padding: var(--space-3);
   overflow: auto;
   font-family: var(--font-mono);
-  font-size: var(--font-size-mono);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--color-surface-muted);
   border: var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
 }
 
+.code-block code {
+  padding: 0;
+  background: none;
+}
+
+/* a code example with its copy button (API docs): button below on phones, beside it from 40rem */
+.code-example {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.code-example > pre {
+  justify-self: stretch;
+}
+
+/* search and social previews */
 .serp,
 .social-card {
   display: grid;
   gap: var(--space-1);
   max-width: 40rem;
   padding: var(--space-3);
-  border: var(--border);
-  border-radius: var(--radius-md);
-}
-
-.serp p,
-.social-card p {
-  margin: 0;
   overflow-wrap: anywhere;
+  border: var(--border);
+  border-radius: var(--radius-control);
 }
 
 .serp-url {
@@ -204,7 +208,7 @@
 }
 
 .serp-title {
-  color: var(--color-primary);
+  color: var(--color-accent);
   font-size: var(--font-size-lg);
 }
 
@@ -212,67 +216,17 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.textarea {
-  min-height: 10rem;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-mono);
-  resize: vertical;
-}
-
-.tool-chips,
-.tool-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tool-chips li {
-  max-width: 100%;
-}
-
-.tool-chips a {
-  display: inline-flex;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: var(--target-min);
-  padding: var(--space-1) var(--space-3);
-  border: var(--border-strong);
-  border-radius: var(--radius-pill);
-}
-
-.tool-list {
+/* documentation: "on this page" links and independent entry boxes */
+.doc-nav {
   display: grid;
   gap: var(--space-2);
 }
 
-.tool-list li {
+.doc-entry > * + * {
+  margin-block-start: var(--space-3);
+}
+
+.doc-list {
   display: grid;
-  gap: 2px;
-}
-
-.tool-list li[hidden],
-.tool-index-group[hidden] {
-  display: none;
-}
-
-.tool-list a {
-  display: inline-flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: var(--target-min);
-  font-weight: var(--font-weight-semibold);
-}
-
-.tool-filter {
-  max-width: 40rem;
-  margin-block-end: var(--space-5);
-}
-
-.check-single {
-  min-height: var(--target-min);
+  gap: var(--space-4);
 }

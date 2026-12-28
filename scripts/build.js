@@ -47,7 +47,9 @@ const bundleCss = (file, seen = new Set()) => {
   return readFileSync(path, 'utf8').replace(/@import\s+"([^"]+)";\s*/g, (_, rel) => `${bundleCss(join(dirname(path), rel), new Set(seen)).trim()}\n\n`);
 };
 mkdirSync(join(pub, assets.base, 'css'), { recursive: true });
-writeFileSync(join(pub, assets.base, 'css/main.css'), `${bundleCss(join(root, 'src/styles/main.css')).trim()}\n`);
+// Comments document the source; the served file drops them (no string in our CSS contains "/*").
+const servedCss = bundleCss(join(root, 'src/styles/main.css')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*\n+/g, '\n');
+writeFileSync(join(pub, assets.base, 'css/main.css'), `${servedCss.trim()}\n`);
 
 mkdirSync(join(pub, assets.base, 'fonts'), { recursive: true });
 cpSync(join(FONT, 'files', FONT_FILE), join(pub, assets.base, 'fonts', FONT_FILE));

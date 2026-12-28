@@ -1,4 +1,4 @@
-/* Self-hosted Inter (variable, latin subset). A metric-matched fallback keeps layout stable while it loads. */
+/* Self-hosted Inter (variable, latin subset) with a metric-matched fallback so layout does not shift while it loads. */
 @font-face {
   font-family: "Inter";
   font-style: normal;
@@ -21,19 +21,8 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: var(--font-heading);
-  /* `anywhere` (unlike break-word) also lowers min-content, so headings can shrink inside grid/flex parents */
+  /* `anywhere` also lowers min-content, so long headings can shrink inside grid and flex parents */
   overflow-wrap: anywhere;
-}
-
-.page-title > span {
-  min-width: 0;
-}
-
-.page-title .icon {
-  flex: none;
-  color: var(--color-primary);
-  font-size: 0.8em;
 }
 
 h1,
@@ -47,11 +36,13 @@ h1,
   letter-spacing: var(--letter-spacing-tight);
 }
 
-.page-description {
-  max-width: 52rem;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-lead);
-  line-height: var(--line-height-loose);
+.page-title > span {
+  min-width: 0;
+}
+
+.page-title .icon {
+  color: var(--color-accent);
+  font-size: 0.85em;
 }
 
 h2,
@@ -59,63 +50,163 @@ h2,
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-snug);
-  letter-spacing: var(--letter-spacing-snug);
 }
 
 h3,
-.subsection-title {
+h4 {
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-snug);
 }
 
-.eyebrow {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: var(--letter-spacing-wide);
-  text-transform: uppercase;
+h4 {
+  color: var(--color-secondary);
 }
 
 p {
-  margin-block-end: var(--space-3);
+  margin-block-end: var(--paragraph-gap);
 }
 
 p:last-child {
   margin-block-end: 0;
 }
 
+/* Links: accent colour and medium weight instead of an underline (the accent is >= 3:1 against body text);
+   hover adds the underline, focus shows the focus ring. */
 a {
-  color: var(--color-primary);
-  text-underline-offset: 0.2em;
+  color: var(--color-accent);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  transition: color var(--duration-fast);
+}
+
+/* a link that is a heading keeps the heading's weight */
+:is(h1, h2, h3, h4) a {
+  font-weight: inherit;
 }
 
 a:hover {
-  color: var(--color-primary-hover);
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
+@media (forced-colors: active) {
+  a {
+    text-decoration: underline;
+  }
+}
+
+/* Inline technical text */
 code,
-.mono {
+kbd,
+samp {
+  padding: 0 var(--space-1);
   font-family: var(--font-mono);
-  font-size: var(--font-size-mono);
-}
-
-code {
-  padding: 0 0.3em;
+  font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
   background: var(--color-surface-muted);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
+}
+
+kbd {
+  border: var(--border-strong);
+}
+
+var {
+  font-family: var(--font-mono);
+  font-style: italic;
+}
+
+pre {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+/* Other text-level and grouping elements, so nothing falls back to inconsistent browser defaults */
+strong,
+b {
+  font-weight: var(--font-weight-semibold);
+}
+
+small {
+  font-size: var(--font-size-sm);
+}
+
+mark {
+  padding: 0 var(--space-1);
+  color: var(--color-text);
+  background: var(--color-warning-bg);
+  border-radius: var(--radius-control);
+}
+
+abbr[title] {
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
+blockquote {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-secondary);
+  border-inline-start: var(--space-1) solid var(--color-border);
+}
+
+hr {
+  height: 0;
+  margin: var(--space-6) 0;
+  border: 0;
+  border-block-start: var(--border);
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption,
+caption {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+details {
+  border: var(--border);
+  border-radius: var(--radius-control);
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+details > :not(summary) {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+/* Description lists outside the result key/value component */
+dt {
+  font-weight: var(--font-weight-semibold);
+}
+
+dd + dt {
+  margin-block-start: var(--space-2);
 }
 
 .text-muted {
   color: var(--color-text-muted);
 }
 
-/* Long-form text: readable measure, consistent rhythm. */
-.prose {
-  max-width: 56rem;
+.page-description {
+  max-width: var(--measure);
+  font-size: var(--font-size-lg);
 }
 
+/* Long-form text inside boxes */
 .prose > * + * {
   margin-block-start: var(--space-3);
 }
@@ -124,11 +215,24 @@ code {
   margin-block-start: var(--space-6);
 }
 
-.prose ul,
-.prose ol {
-  padding-inline-start: 1.25rem;
+.prose > :first-child {
+  margin-block-start: 0;
 }
 
-.prose li + li {
+.prose ul,
+.prose ol {
+  padding-inline-start: var(--space-6);
+}
+
+.prose li {
+  padding-inline-start: var(--space-1);
+}
+
+.prose li + li,
+.prose li > :is(ul, ol) {
   margin-block-start: var(--space-1);
+}
+
+.prose li::marker {
+  color: var(--color-text-muted);
 }

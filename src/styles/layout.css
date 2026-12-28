@@ -1,77 +1,111 @@
-/* Page skeleton: one centred container, consistent vertical rhythm, header / main / footer. */
-.container {
+/* Page skeleton: the one centred site container, page layout, content boxes, content grids and footer. */
+.site-container {
   width: 100%;
-  max-width: calc(var(--container-width) + 2 * var(--container-gutter));
+  max-width: var(--container-max);
   margin-inline: auto;
-  padding-inline: var(--container-gutter);
+  padding-inline: var(--gutter);
 }
 
-.page {
+.page-layout {
   flex: 1;
   min-width: 0;
-  padding-block: var(--space-4) var(--space-10);
+  padding-block: var(--space-6) var(--space-8);
 }
 
-.page:focus {
+.page-layout:focus {
   outline: none;
+}
+
+/* every direct child of main is separated by the same gap */
+.page-layout > * + * {
+  margin-block-start: var(--space-6);
 }
 
 .page-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
-  margin-block-end: var(--space-6);
 }
 
-.page-section {
-  margin-block-start: var(--space-8);
+/* Content box: the one bordered white container for every major section (search, tool input, results, help,
+   related tools, documentation, header, footer). It fills the width of its parent. */
+.content-box {
+  min-width: 0;
+  padding: var(--box-padding);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-box);
 }
 
+.section-title {
+  margin-block-end: var(--heading-gap);
+}
+
+.section-intro {
+  margin-block-end: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.section-footer {
+  margin-block-start: var(--space-4);
+}
+
+/* Grid of independent boxes: one column on phones, two inside the desktop container. */
+.content-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  gap: var(--space-4);
+}
+
+.content-grid > .span-full {
+  grid-column: 1 / -1;
+}
+
+/* Footer: a content box inside the site container */
 .site-footer {
+  padding-block-end: var(--space-6);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-  background: var(--color-background);
-  border-block-start: var(--border);
 }
 
 .footer-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  gap: var(--space-6) var(--space-4);
-  padding-block: var(--space-8) var(--space-6);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-6);
+  padding-block-end: var(--space-6);
 }
 
 .footer-title {
   margin-block-end: var(--space-2);
   color: var(--color-text);
-  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
 }
 
 .footer-links {
   display: grid;
   gap: var(--space-1);
-  padding: 0;
   list-style: none;
 }
 
 .footer-links a {
   display: inline-block;
   padding-block: var(--space-1);
-  color: var(--color-text-muted);
+  color: var(--color-secondary);
 }
 
 .footer-links a:hover {
-  color: var(--color-primary);
+  color: var(--color-accent);
+}
+
+/* footer-bottom text is body colour so its inline links (accent) stay >= 3:1 against it */
+.footer-bottom p {
+  margin: 0;
 }
 
 .footer-bottom {
   display: grid;
-  gap: var(--space-1);
-  padding-block: var(--space-4);
+  gap: var(--space-2);
+  padding-block-start: var(--space-4);
+  color: var(--color-text);
   border-block-start: var(--border);
-}
-
-.footer-bottom p {
-  margin: 0;
 }
