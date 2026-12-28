@@ -17,7 +17,8 @@ for (const vp of VIEWPORTS) {
         for (const sel of ['header', 'nav[aria-label="Tools"]', 'main', 'footer']) await expect(page.locator(sel).first(), `${route} ${sel}`).toBeAttached();
         await expect(page.locator('h1')).toHaveCount(1);
         // Every element must fit inside the viewport horizontally (catches clipped content that does not scroll).
-        const wide = await page.evaluate(() => [...document.querySelectorAll('main *, footer *, header *')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.right > document.documentElement.clientWidth + 1 || r.left < -1) && getComputedStyle(el).position !== 'fixed' && !el.closest('.sprite, .sr-only'); }).slice(0, 5).map((el) => `${el.tagName}.${el.className}`));
+        // Visually hidden header rows of stacked tables are intentionally clipped (kept for screen readers) and excluded.
+        const wide = await page.evaluate(() => [...document.querySelectorAll('main *, footer *, header *')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.right > document.documentElement.clientWidth + 1 || r.left < -1) && getComputedStyle(el).position !== 'fixed' && !el.closest('.sprite, .sr-only') && !(el.closest('thead') && getComputedStyle(el.closest('thead')).position === 'absolute'); }).slice(0, 5).map((el) => `${el.tagName}.${el.className}`));
         expect(wide, `${route}: elements outside the viewport`).toEqual([]);
         if (is404) errors.length = 0;
       }
