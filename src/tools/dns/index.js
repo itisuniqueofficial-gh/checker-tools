@@ -9,7 +9,7 @@ mountTool({
   request: (v) => ({ path: '/api/dns', params: { name: v.name, type: v.types.length === DNS_TYPE_LIST.length ? 'ALL' : v.types.join(','), provider: v.provider } }),
   toText: (d) => resultsText(d.results),
   render: (d) => h('div', {},
-    h('p', { class: 'meta' }, `Queried ${d.query.name} through ${d.results[0].resolver} (${d.results[0].source}).`),
+    h('p', { class: 'result-meta' }, `Queried ${d.query.name} through ${d.results[0].resolver} (${d.results[0].source}).`),
     d.results.map((r) => block(`${r.type} records`, r.answers.length
       ? resultsTable([
         { key: 'name', label: 'Name', mono: true },
@@ -19,5 +19,5 @@ mountTool({
         { key: 'priority', label: 'Priority', num: true, render: priorityText },
       ], r.answers)
       : h('p', {}, `No ${r.type} records in the answer. ${describeResult(r)}`),
-    h('span', {}, statusBadge(r.status), r.authenticated ? ' ' : '', r.authenticated ? h('span', { class: 'badge ok', title: 'The resolver validated DNSSEC for this answer' }, 'DNSSEC validated') : null, ` ${r.timeMs} ms`)))),
+    h('span', {}, statusBadge(r.status), r.authenticated ? ' ' : '', r.authenticated ? h('span', { class: 'badge badge-success', title: 'The resolver validated DNSSEC for this answer' }, 'DNSSEC validated') : null, ` ${r.timeMs} ms`)))),
 });

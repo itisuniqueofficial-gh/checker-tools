@@ -1,4 +1,5 @@
 import { mountTool } from '../shared/tool-page.js';
+import { alert } from '../../components/alert.js';
 import { h } from '../../core/dom.js';
 import { badge, block, kvList, resultsTable } from '../../components/results-table.js';
 import { formatDate, daysUntil } from '../../core/formatters.js';
@@ -28,13 +29,13 @@ mountTool({
       `DNSSEC signed: ${m.dnssec.delegationSigned ?? 'unknown'}`, `Source: ${d.sources.registry.url}`].join('\n');
   },
   render: (d) => {
-    if (!d.found) return h('div', {}, block('No registry record', h('p', {}, d.message), badge('Not found', 'warn')), h('p', { class: 'meta' }, `Queried: ${d.sources.registry.url}`));
+    if (!d.found) return h('div', {}, block('No registry record', h('p', {}, d.message), badge('Not found', 'warn')), h('p', { class: 'result-meta' }, `Queried: ${d.sources.registry.url}`));
     const m = d.merged;
     const days = m.expiration ? daysUntil(m.expiration) : null;
     return h('div', {},
-      d.registrarError ? h('p', { class: 'note' }, `Registrar RDAP data could not be retrieved: ${d.registrarError}. Showing registry data only.`) : null,
+      d.registrarError ? alert('warning', `Registrar RDAP data could not be retrieved: ${d.registrarError}. Showing registry data only.`) : null,
       block('Domain', kvList([
-        ['Domain', m.domain], ['Unicode name', m.unicodeName !== m.domain ? m.unicodeName : undefined], ['Handle', m.handle],
+        ['Domain', m.domain], ['Unicode name', m.unicodeName !== m.domain ? m.unicodeName : undefined], ['Handle', m.handle, 'mono'],
         ['Status', m.status.length ? h('span', {}, m.status.map((s) => [badge(s), ' '])) : undefined],
         ['DNSSEC', m.dnssec.delegationSigned == null ? 'Not reported' : m.dnssec.delegationSigned ? `Signed (${m.dnssec.dsRecords} DS record${m.dnssec.dsRecords === 1 ? '' : 's'})` : 'Unsigned'],
       ])),
@@ -46,12 +47,12 @@ mountTool({
       ])),
       block('Registrar', registrarView(m)),
       block('Registrant', h('div', {},
-        m.registrantRedacted ? h('p', { class: 'note' }, 'Registrant data is redacted or withheld for privacy by the registry or registrar. Values below are exactly as published.') : null,
+        m.registrantRedacted ? alert('warning', 'Registrant data is redacted or withheld for privacy by the registry or registrar. Values below are exactly as published.') : null,
         m.registrant && Object.values(m.registrant).some(Boolean) ? kvList(contactPairs(m.registrant, 'Registrant').map(([k, v]) => [k.replace('Registrant ', ''), v])) : h('p', {}, 'No public registrant details.'))),
       block('Nameservers', m.nameservers.length
         ? resultsTable([{ key: 'name', label: 'Nameserver', mono: true }, { key: 'ips', label: 'Glue addresses', mono: true, render: (n) => list([...n.ipv4, ...n.ipv6]) || '-' }], m.nameservers)
         : h('p', {}, 'No nameservers were published.')),
-      block('Events', m.events.length ? resultsTable([{ key: 'action', label: 'Event' }, { key: 'date', label: 'Date', render: (e) => formatDate(e.date) }], m.events) : h('p', {}, 'No events were published.')),
+      block('Events', m.events.length ? resultsTable([{ key: 'action', label: 'Event' }, { key: 'date', label: 'Date', nowrap: true, render: (e) => formatDate(e.date) }], m.events) : h('p', {}, 'No events were published.')),
       m.notices.length ? block('Notices', h('div', {}, m.notices.map((n) => h('p', {}, h('strong', {}, n.title || 'Notice'), n.description ? `: ${n.description}` : '')))) : null,
       block('Sources', kvList([
         ['IANA bootstrap', `${d.sources.bootstrap.url} (cache: ${d.sources.bootstrap.cache}${d.sources.bootstrap.publication ? `, published ${d.sources.bootstrap.publication}` : ''})`],

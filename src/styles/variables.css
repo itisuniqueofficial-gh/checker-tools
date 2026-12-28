@@ -1,0 +1,113 @@
+/*
+ * Design tokens. Every colour, size, space, radius, layer and duration used by the other
+ * stylesheets comes from here. Change the look of the site by changing these values.
+ *
+ * Breakpoints (media queries cannot read custom properties, so they are documented here and
+ * used literally in responsive.css): sm 40rem, md 56rem, lg 72rem, xl 96rem.
+ */
+:root {
+  /* brand */
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-soft: #eff6ff;
+  --color-on-primary: #fff;
+  --color-secondary: #475569;
+
+  /* neutrals */
+  --color-background: #fff;
+  --color-surface: #f8fafc;
+  --color-surface-muted: #f1f5f9;
+  --color-text: #0f172a;
+  --color-text-muted: #566274;
+  --color-border: #e2e8f0;
+  --color-border-strong: #8492a6;
+  --color-focus: #2563eb;
+
+  /* states (text colours are >= 4.5:1 on their own background) */
+  --color-success: #166534;
+  --color-success-bg: #dcfce7;
+  --color-success-border: #86efac;
+  --color-warning: #92400e;
+  --color-warning-bg: #fef3c7;
+  --color-warning-border: #fcd34d;
+  --color-danger: #b91c1c;
+  --color-danger-bg: #fee2e2;
+  --color-danger-border: #fca5a5;
+  --color-info: #1d4ed8;
+  --color-info-bg: #dbeafe;
+  --color-info-border: #93c5fd;
+  --color-toast-bg: #0f172a;
+  --color-toast-text: #fff;
+
+  /* typography */
+  --font-body: "Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: var(--font-body);
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-mono: 0.875rem;
+  --font-size-title: clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem);
+  --font-size-lead: clamp(0.975rem, 0.93rem + 0.25vw, 1.0625rem);
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.15;
+  --line-height-snug: 1.3;
+  --line-height-base: 1.6;
+  --line-height-loose: 1.7;
+
+  --letter-spacing-tight: -0.025em;
+  --letter-spacing-snug: -0.015em;
+  --letter-spacing-wide: 0.06em;
+
+  /* spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* layout */
+  --container-width: 75rem;
+  --container-gutter: clamp(1rem, 4vw, 2rem);
+  --measure: 65ch;
+  --header-height: 3.5rem;
+  --menu-link-height: 2.75rem;
+  --control-height: 2.75rem;
+  --target-min: 1.5rem;
+
+  /* shape */
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+  --border-width: 1px;
+  --border: var(--border-width) solid var(--color-border);
+  --border-strong: var(--border-width) solid var(--color-border-strong);
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --shadow-popover: 0 8px 16px -10px rgb(15 23 42 / 35%);
+
+  /* layers */
+  --z-base: 1;
+  --z-dropdown: 40;
+  --z-header: 50;
+  --z-toast: 60;
+  --z-skip: 100;
+
+  /* motion */
+  --transition-fast: 150ms ease;
+  --transition-normal: 200ms ease;
+}

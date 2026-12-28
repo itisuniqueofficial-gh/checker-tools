@@ -1,0 +1,125 @@
+/* Tool pages: input panel, results region, result sections, key/value lists, documentation. */
+.tool-panel {
+  padding: var(--space-4);
+  background: var(--color-background);
+  border: var(--border);
+  border-radius: var(--radius-md);
+}
+
+.results {
+  min-width: 0;
+  margin-block-start: var(--space-6);
+}
+
+.results:focus {
+  outline: none;
+}
+
+.result-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+}
+
+.result-block {
+  min-width: 0;
+  margin-block-end: var(--space-4);
+  background: var(--color-background);
+  border: var(--border);
+  border-radius: var(--radius-md);
+}
+
+.result-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-block-end: var(--border);
+}
+
+.result-head h2 {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-snug);
+}
+
+.result-body {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  container-type: inline-size;
+}
+
+.result-meta {
+  margin-block-end: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.result-body .alert {
+  margin-block-end: var(--space-3);
+}
+
+/* Key / value lists */
+.kv {
+  margin: 0;
+}
+
+.kv-row {
+  display: grid;
+  gap: 2px;
+  padding-block: var(--space-2);
+  border-block-end: var(--border);
+}
+
+.kv-row:last-child {
+  border-block-end: 0;
+}
+
+.kv dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.kv dd.cell-code {
+  font-size: var(--font-size-mono);
+}
+
+@container (min-width: 32rem) {
+  .kv-row {
+    grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+/* Documentation under the tool */
+.tool-docs {
+  display: grid;
+  gap: var(--space-8);
+  margin-block-start: var(--space-10);
+}
+
+.related-list {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.related-list li {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--color-border);
+}
+
+.related-list .text-muted {
+  display: block;
+  font-size: var(--font-size-sm);
+}

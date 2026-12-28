@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { TOOLS } from '../../src/core/tools.js';
 
 const FA = join(import.meta.dirname, '../../node_modules/@fortawesome/fontawesome-free');
-const EXTRA = ['stethoscope', 'bars', 'magnifying-glass', 'xmark', 'eraser', 'copy', 'code', 'triangle-exclamation', 'circle-info', 'circle-check', 'book', 'shield-halved', 'arrow-up-right-from-square'];
+const EXTRA = ['stethoscope', 'bars', 'magnifying-glass', 'xmark', 'eraser', 'copy', 'code', 'triangle-exclamation', 'circle-info', 'circle-check', 'book', 'shield-halved', 'arrow-up-right-from-square', 'chevron-down'];
 export const iconName = (n) => n.replace(/^fa-/, '');
 export const ICON_NAMES = [...new Set([...TOOLS.map((t) => iconName(t.icon)), ...EXTRA])].sort();
 

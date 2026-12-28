@@ -70,11 +70,15 @@ for (const f of htmlFiles) {
     if (!re.test(html)) fail(`${f}: missing ${tag}`);
   }
 }
+if (!/script-src 'self' '[^']+' https:\/\/static\.cloudflareinsights\.com;/.test(headers)) fail('_headers: CSP script-src must be self + boot hash + static.cloudflareinsights.com only');
+if (/unsafe-inline|unsafe-eval/.test(headers)) fail('_headers: CSP must not contain unsafe-inline or unsafe-eval');
 // 5. Module graph: every relative import in the copied client code exists
 const assetDirs = readdirSync('public/assets');
 if (assetDirs.length !== 1) fail('public/assets must contain exactly one hashed build directory');
 const assetRoot = join('public/assets', assetDirs[0]);
-if (!existsSync(join(assetRoot, 'css/site.css'))) fail('hashed css/site.css missing');
+if (!existsSync(join(assetRoot, 'css/main.css'))) fail('hashed css/main.css missing');
+if (!existsSync(join(assetRoot, 'fonts/inter-latin-wght-normal.woff2'))) fail('self-hosted font missing');
+if (/@import/.test(readFileSync(join(assetRoot, 'css/main.css'), 'utf8'))) fail('main.css still contains @import (bundling failed)');
 if (!/immutable/.test(headers.split('/assets/*')[1]?.split('\n/')[0] || '')) fail('_headers: /assets/* must be immutable');
 for (const f of walk(join(assetRoot, 'js'))) {
   const src = readFileSync(f, 'utf8');

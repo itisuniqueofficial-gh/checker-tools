@@ -151,7 +151,7 @@ test.describe('navigation architecture', () => {
 
   test('breadcrumb category link returns to the right section of the home page', async ({ page }) => {
     await page.goto('/dns-checker/');
-    await page.click('.crumbs a:has-text("DNS Tools")');
+    await page.click('.breadcrumbs a:has-text("DNS Tools")');
     await expect(page).toHaveURL(/\/#dns$/);
     await expect(page.locator('#dns')).toBeInViewport();
   });

@@ -1,3 +1,4 @@
+import { alert } from '../../components/alert.js';
 import { h } from '../../core/dom.js';
 import { badge, resultsTable } from '../../components/results-table.js';
 import { formatDuration, httpStatusText, statusKind } from '../../core/formatters.js';
@@ -16,5 +17,5 @@ const CATEGORY = {
 
 export function errorNote(d) {
   if (!d.error) return null;
-  return h('p', { class: 'note' }, h('strong', {}, `${CATEGORY[d.error.category] || d.error.category}: `), d.error.message, d.error.hop > 0 ? ` (at redirect hop ${d.error.hop})` : '');
+  return alert('warning', h('strong', {}, `${CATEGORY[d.error.category] || d.error.category}: `), d.error.message, d.error.hop > 0 ? ` (at redirect hop ${d.error.hop})` : '');
 }

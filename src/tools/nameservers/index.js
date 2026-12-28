@@ -1,4 +1,5 @@
 import { mountTool } from '../shared/tool-page.js';
+import { alert } from '../../components/alert.js';
 import { h } from '../../core/dom.js';
 import { badge, block, kvList, resultsTable } from '../../components/results-table.js';
 import { describeResult, statusBadge, validateName } from '../dns/shared.js';
@@ -17,8 +18,8 @@ mountTool({
   render: (d) => {
     const del = d.delegation;
     return h('div', {},
-      d.note ? h('p', { class: 'note' }, d.note) : null,
-      d.status !== 'NOERROR' ? h('p', { class: 'note' }, `${d.status}: ${describeResult(d)}`) : null,
+      d.note ? alert('warning', d.note) : null,
+      d.status !== 'NOERROR' ? alert('warning', `${d.status}: ${describeResult(d)}`) : null,
       block('Authoritative nameservers (from DNS)', d.servers.length
         ? resultsTable([
           { key: 'host', label: 'Nameserver', mono: true },
@@ -30,7 +31,7 @@ mountTool({
         : h('p', {}, 'No NS records were returned for this name.'),
       h('span', {}, statusBadge(d.status), ` via ${d.resolver}`)),
       d.soa ? block('SOA', kvList([
-        ['Primary nameserver', d.soa.mname], ['Responsible mailbox', d.soa.rname], ['Serial', String(d.soa.serial)],
+        ['Primary nameserver', d.soa.mname, 'mono'], ['Responsible mailbox', d.soa.rname, 'mono'], ['Serial', String(d.soa.serial)],
         ['Refresh / Retry', `${d.soa.refresh}s / ${d.soa.retry}s`], ['Expire', `${d.soa.expire}s`], ['Negative TTL', `${d.soa.minimum}s`],
         ['Source', d.soa.fromAuthoritySection ? 'Authority section of the reply' : 'Answer section'],
       ])) : null,
@@ -42,7 +43,7 @@ mountTool({
           ['Only in DNS', del.onlyInDns?.join(', ')],
           ['DNSSEC delegation signed', del.dnssec?.delegationSigned == null ? undefined : String(del.dnssec.delegationSigned)],
           ['Source', del.source],
-        ]), h('p', { class: 'meta' }, 'Differences can appear briefly after a change because resolvers cache NS records.'))
+        ]), h('p', { class: 'result-meta' }, 'Differences can appear briefly after a change because resolvers cache NS records.'))
         : h('p', {}, `Unavailable: ${del.reason}`)));
   },
 });

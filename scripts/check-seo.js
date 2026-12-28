@@ -77,7 +77,7 @@ for (const p of pages) {
     if (ld['@context'] !== 'https://schema.org') fail(`${at}: JSON-LD @context`);
     if (!types.includes('WebSite') || !types.includes('WebPage')) fail(`${at}: JSON-LD needs WebSite and WebPage`);
     const crumbs = graph.find((n) => n['@type'] === 'BreadcrumbList');
-    const visible = [...main.matchAll(/<nav class="crumbs"[\s\S]*?<\/nav>/g)][0]?.[0];
+    const visible = [...main.matchAll(/<nav class="breadcrumbs"[\s\S]*?<\/nav>/g)][0]?.[0];
     if (p.route !== '/') {
       if (!crumbs || !visible) fail(`${at}: breadcrumb list missing (visible or JSON-LD)`);
       else {

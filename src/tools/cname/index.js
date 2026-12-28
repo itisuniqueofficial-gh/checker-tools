@@ -1,4 +1,5 @@
 import { mountTool } from '../shared/tool-page.js';
+import { alert } from '../../components/alert.js';
 import { h } from '../../core/dom.js';
 import { block, kvList, resultsTable } from '../../components/results-table.js';
 import { statusBadge, validateName } from '../dns/shared.js';
@@ -15,9 +16,9 @@ mountTool({
     d.error ? `Error: ${d.error}` : '',
   ].filter(Boolean).join('\n'),
   render: (d) => h('div', {},
-    d.loop ? h('p', { class: 'note' }, 'A CNAME loop was detected; the chain never resolves.') : null,
-    d.truncated ? h('p', { class: 'note' }, 'The chain was cut off at 10 hops.') : null,
-    d.error ? h('p', { class: 'note' }, d.error) : null,
+    d.loop ? alert('warning', 'A CNAME loop was detected; the chain never resolves.') : null,
+    d.truncated ? alert('warning', 'The chain was cut off at 10 hops.') : null,
+    d.error ? alert('warning', d.error) : null,
     block('CNAME chain', d.chain.length
       ? resultsTable([
         { key: 'name', label: 'Name', mono: true },
@@ -26,7 +27,7 @@ mountTool({
         { key: 'status', label: 'Status', render: (c) => statusBadge(c.status) },
       ], d.chain)
       : h('p', {}, `${d.name} has no CNAME record. It resolves directly (or does not exist).`)),
-    block('Resolution of final name', h('div', {}, kvList([['Final name', d.final], ['Resolver', d.resolver], ['Status', statusBadge(d.finalStatus)]]),
+    block('Resolution of final name', h('div', {}, kvList([['Final name', d.final, 'mono'], ['Resolver', d.resolver], ['Status', statusBadge(d.finalStatus)]]),
       d.addresses.length ? resultsTable([
         { key: 'type', label: 'Type' }, { key: 'ip', label: 'Address', mono: true }, { key: 'ttl', label: 'TTL', num: true, render: (a) => formatTtl(a.ttl) },
       ], d.addresses) : h('p', {}, 'No A or AAAA records were returned.')))),

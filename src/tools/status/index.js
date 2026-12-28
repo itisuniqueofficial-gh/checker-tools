@@ -26,8 +26,8 @@ mountTool({
       ['HTTP status', d.status ? h('span', {}, badge(String(d.status), statusKind(d.status)), ` ${httpStatusText(d.status, d.statusText)}`) : undefined],
       ['Response time', d.responseTimeMs != null ? formatDuration(d.responseTimeMs) : undefined],
       ['Total time (all hops)', formatDuration(d.totalTimeMs)],
-      ['Final URL', d.finalUrl], ['Redirect count', String(d.redirectCount)], ['Content type', d.contentType],
+      ['Final URL', d.finalUrl, 'mono'], ['Redirect count', String(d.redirectCount)], ['Content type', d.contentType],
     ])),
     block(d.chain.length > 1 ? 'Redirect chain' : 'Request', chainTable(d.chain)),
-    h('p', { class: 'meta' }, d.note)),
+    h('p', { class: 'result-meta' }, d.note)),
 });

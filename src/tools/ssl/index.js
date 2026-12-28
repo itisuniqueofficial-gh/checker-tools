@@ -30,19 +30,19 @@ mountTool({
         ['Platform trust', d.platformTrust.evaluated ? h('span', {}, badge(d.platformTrust.trusted ? 'Trusted' : 'Not trusted', d.platformTrust.trusted ? 'ok' : 'err'), ` ${d.platformTrust.reason}`) : `Not evaluated. ${d.platformTrust.reason}`],
       ])),
       block('Leaf certificate', kvList([
-        ['Subject', l.subject.text], ['Issuer', l.issuer.text], ['Valid from', formatDate(l.notBefore)], ['Valid until', formatDate(l.notAfter)],
-        ['Subject alternative names', l.subjectAltNames.map((s) => s.value).join('\n')], ['Serial number', l.serialNumber],
+        ['Subject', l.subject.text, 'mono'], ['Issuer', l.issuer.text, 'mono'], ['Valid from', formatDate(l.notBefore)], ['Valid until', formatDate(l.notAfter)],
+        ['Subject alternative names', l.subjectAltNames.map((s) => s.value).join('\n')], ['Serial number', l.serialNumber, 'mono'],
         ['Public key', l.publicKey.algorithm === 'RSA' ? `RSA ${l.publicKey.bits} bit` : `${l.publicKey.algorithm}${l.publicKey.curve ? ` ${l.publicKey.curve}` : ''}`],
-        ['Signature algorithm', l.signatureAlgorithm], ['SHA-256 fingerprint', l.sha256],
+        ['Signature algorithm', l.signatureAlgorithm], ['SHA-256 fingerprint', l.sha256, 'mono'],
       ])),
       block(`Certificate chain (${d.chain.length})`, resultsTable([
         { key: 'position', label: 'Role' },
         { key: 'subject', label: 'Subject', mono: true, render: (c) => c.subject.text },
         { key: 'issuer', label: 'Issuer', mono: true, render: (c) => c.issuer.text },
-        { key: 'notAfter', label: 'Expires', render: (c) => formatDate(c.notAfter) },
+        { key: 'notAfter', label: 'Expires', nowrap: true, render: (c) => formatDate(c.notAfter) },
         { key: 'issuedByNext', label: 'Linked to next', render: (c) => (c.issuedByNext == null ? '-' : c.issuedByNext ? badge('Issuer matches', 'ok') : badge('Name mismatch', 'warn')) },
       ], d.chain)),
       block('Handshake', kvList([['Protocol observed', d.handshake.protocol], ['Cipher suite', d.handshake.cipherSuite], ['Versions probed', d.handshake.probedVersions.join(', ')], ['Handshake time', `${d.handshake.timeMs} ms`]])),
-      h('p', { class: 'meta' }, d.limitations));
+      h('p', { class: 'result-meta' }, d.limitations));
   },
 });

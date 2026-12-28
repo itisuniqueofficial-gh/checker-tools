@@ -1,0 +1,82 @@
+/*
+ * Viewport breakpoints, mobile-first. Every min-width media query in the project lives here so
+ * they cannot conflict. Component base styles describe the narrowest layout.
+ * sm 40rem (large phones) · md 56rem (tablets landscape, dropdown menu) · lg 72rem · xl 96rem
+ */
+@media (min-width: 40rem) {
+  .menu-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  }
+
+  .menu-list {
+    grid-template-columns: 1fr;
+  }
+
+  .header-link {
+    display: inline-flex;
+  }
+
+  .tool-panel {
+    padding: var(--space-5);
+  }
+
+  .tool-form {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    display: flex;
+    gap: var(--space-4) var(--space-5);
+  }
+
+  .field {
+    flex: 0 1 16rem;
+  }
+
+  .field-grow {
+    flex: 1 1 22rem;
+  }
+
+  .field-full,
+  .tool-form .actions,
+  .tool-form .alert {
+    flex: 1 1 100%;
+  }
+
+  .actions .btn {
+    flex: 0 0 auto;
+  }
+
+  .footer-bottom {
+    grid-template-columns: 1fr auto;
+    gap: var(--space-4);
+    align-items: center;
+  }
+}
+
+@media (min-width: 56rem) {
+  /* the tools menu becomes an overlay dropdown under the header */
+  .js .menu-panel {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    z-index: var(--z-dropdown);
+    box-shadow: var(--shadow-popover);
+    border-block-end: var(--border);
+  }
+
+  .tool-docs {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--space-10);
+  }
+}
+
+@media (min-width: 72rem) {
+  .menu-grid {
+    gap: var(--space-4) var(--space-6);
+  }
+}
+
+@media (min-width: 96rem) {
+  :root {
+    --container-width: 80rem;
+  }
+}

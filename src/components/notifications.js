@@ -13,7 +13,7 @@ export function announce(message) {
 export function notify(message, kind = 'info', ms = 3500) {
   const region = document.getElementById('toasts');
   if (region) {
-    const toast = h('div', { class: `toast ${kind === 'error' ? 'error' : ''}` }, message);
+    const toast = h('div', { class: kind === 'error' ? 'toast toast-error' : 'toast' }, message);
     region.append(toast);
     setTimeout(() => toast.remove(), ms);
   }

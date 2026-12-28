@@ -18,39 +18,55 @@ const SHARED_MODULES = ['tools/shared/tool-page.js', 'core/api-client.js', 'core
 
 /* ---------- shared layout pieces ---------- */
 
-function nav(activeId) {
-  const groups = CATEGORIES.map((c) => {
-    const links = toolsInCategory(c.id).map((t) => `<li><a class="nav-link" href="${toolUrl(t)}"${t.id === activeId ? ' aria-current="page"' : ''}>${icon(t.icon)}<span>${esc(t.short)}</span></a></li>`).join('');
-    return `<div class="nav-group"><p class="nav-label" id="nav-${c.id}">${esc(c.title)}</p><ul aria-labelledby="nav-${c.id}">${links}</ul></div>`;
+function menuGroups(activeId) {
+  const tools = CATEGORIES.map((c) => {
+    const links = toolsInCategory(c.id).map((t) => `<li><a class="menu-link" href="${toolUrl(t)}"${t.id === activeId ? ' aria-current="page"' : ''}>${icon(t.icon)}<span>${esc(t.short)}</span></a></li>`).join('');
+    return `<div class="menu-group"><p class="menu-group-title" id="menu-${c.id}">${esc(c.title)}</p><ul class="menu-list" aria-labelledby="menu-${c.id}">${links}</ul></div>`;
   }).join('');
+  const resources = [['/docs/', 'API documentation', 'book'], ['/privacy/', 'Privacy', 'shield-halved'], ['/llms.txt', 'llms.txt', 'circle-info']]
+    .map(([href, label, ic]) => `<li><a class="menu-link" href="${href}">${icon(ic)}<span>${label}</span></a></li>`).join('');
+  return `${tools}<div class="menu-group"><p class="menu-group-title" id="menu-resources">Resources</p><ul class="menu-list" aria-labelledby="menu-resources">${resources}</ul></div>`;
+}
+
+function nav(activeId) {
   return `<header class="site-header">
   <div class="container header-bar">
     <a class="brand" href="/">${icon('stethoscope')}<span>${esc(SITE.name)}</span></a>
-    <button class="nav-toggle btn" type="button" aria-expanded="false" aria-controls="site-nav">${icon('bars')}<span>Tools menu</span></button>
+    <div class="header-nav">
+      <button class="btn menu-toggle${activeId ? ' is-current' : ''}" type="button" aria-expanded="false" aria-controls="tools-menu">${icon('bars')}<span>Tools</span>${icon('chevron-down', 'menu-chevron')}</button>
+      <a class="header-link" href="/docs/">API docs</a>
+    </div>
   </div>
-  <nav id="site-nav" class="site-nav" aria-label="Tools"><div class="container nav-groups">${groups}</div></nav>
+  <nav id="tools-menu" class="menu-panel" aria-label="Tools"><div class="container menu-grid">${menuGroups(activeId)}</div></nav>
 </header>`;
 }
 
 function footer() {
-  const cols = CATEGORIES.map((c) => `<div><p class="foot-title">${esc(c.title)}</p><ul>${toolsInCategory(c.id).map((t) => `<li><a class="foot-link" href="${toolUrl(t)}">${esc(t.title)}</a></li>`).join('')}</ul></div>`).join('');
+  const cols = CATEGORIES.map((c) => `<div><p class="footer-title">${esc(c.title)}</p><ul class="footer-links">${toolsInCategory(c.id).map((t) => `<li><a href="${toolUrl(t)}">${esc(t.title)}</a></li>`).join('')}</ul></div>`).join('');
   return `<footer class="site-footer"><div class="container">
-  <nav aria-label="Footer" class="foot-grid">${cols}
-    <div><p class="foot-title">Resources</p><ul>
-      <li><a class="foot-link" href="/docs/">API documentation</a></li>
-      <li><a class="foot-link" href="/openapi.json">OpenAPI specification (JSON)</a></li>
-      <li><a class="foot-link" href="/llms.txt">llms.txt for AI assistants</a></li>
-      <li><a class="foot-link" href="/privacy/">Privacy and data handling</a></li>
-      <li><a class="foot-link" href="${SITE.repo}" rel="noopener">Source code on GitHub</a></li>
+  <nav aria-label="Footer" class="footer-grid">${cols}
+    <div><p class="footer-title">Pages</p><ul class="footer-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/privacy/">Privacy and data handling</a></li>
+      <li><a href="${SITE.repo}" rel="noopener">Source code on GitHub</a></li>
+    </ul></div>
+    <div><p class="footer-title">Documentation</p><ul class="footer-links">
+      <li><a href="/docs/">API documentation</a></li>
+      <li><a href="/openapi.json">OpenAPI specification</a></li>
+      <li><a href="/llms.txt">llms.txt for AI assistants</a></li>
+      <li><a href="/sitemap.xml">Sitemap</a></li>
     </ul></div>
   </nav>
-  <p class="foot-note">${esc(SITE.name)} runs real queries against public DNS, RDAP and HTTP services; results reflect what those services return when you check. Icons: <a class="foot-link" href="https://fontawesome.com/license/free" rel="noopener">Font Awesome Free</a> (CC BY 4.0).</p>
+  <div class="footer-bottom">
+    <p>&copy; ${new Date().getFullYear()} ${esc(SITE.name)}. Released under the <a href="${SITE.repo}/blob/main/LICENSE" rel="noopener">MIT License</a>. Results reflect what public services return when you check.</p>
+    <p>Icons: <a href="https://fontawesome.com/license/free" rel="noopener">Font Awesome Free</a> (CC BY 4.0). Typeface: <a href="https://rsms.me/inter/" rel="noopener">Inter</a> (SIL OFL 1.1).</p>
+  </div>
 </div></footer>`;
 }
 
 function crumbs(items) {
   const last = items.length - 1;
-  return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${items.map((c, i) => `<li>${i === last ? `<span aria-current="page">${esc(c.name)}</span>` : `<a href="${c.href}">${esc(c.name)}</a>`}</li>`).join('')}</ol></nav>`;
+  return `<nav class="breadcrumbs" aria-label="Breadcrumb"><ol>${items.map((c, i) => `<li>${i === last ? `<span aria-current="page">${esc(c.name)}</span>` : `<a href="${c.href}">${esc(c.name)}</a>`}</li>`).join('')}</ol></nav>`;
 }
 
 function jsonLdGraph({ siteUrl, path, name, description, crumbItems, extra = [] }) {
@@ -91,7 +107,8 @@ function head({ title, description, path, siteUrl, jsonLd, noindex = false, modu
 <meta name="twitter:image" content="${esc(img)}">
 <meta name="twitter:image:alt" content="${esc(OG_IMAGE.alt)}">
 <script>${BOOT_SCRIPT}</script>
-<link rel="stylesheet" href="${assets.base}/css/site.css">
+<link rel="preload" href="${assets.base}/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${assets.base}/css/main.css">
 ${modules.map((m) => `<link rel="modulepreload" href="${assets.base}/js/${m}">`).join('\n')}
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}`;
 }
@@ -117,8 +134,8 @@ const navScript = () => `<script type="module" src="${assets.base}/js/components
 /** Table with data-label attributes so it can stack into labelled rows on small screens. */
 function table(headers, rows, { mono = [] } = {}) {
   const head = `<tr>${headers.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr>`;
-  const body = rows.map((r) => `<tr>${r.map((c, i) => `<td data-label="${esc(headers[i])}"${mono.includes(i) ? ' class="mono"' : ''}>${c}</td>`).join('')}</tr>`).join('');
-  return `<div class="table-wrap"><table class="stack"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+  const body = rows.map((r) => `<tr>${r.map((c, i) => `<td data-label="${esc(headers[i])}"${mono.includes(i) ? ' class="cell-code"' : ''}>${c}</td>`).join('')}</tr>`).join('');
+  return `<div class="table-wrap"><table class="data-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
 
 /* ---------- forms ---------- */
@@ -129,20 +146,20 @@ function field(f) {
   const described = f.hint ? ` aria-describedby="${id}-hint"` : '';
   if (f.type === 'checkboxes') {
     const boxes = f.options.map((o) => `<label class="check"><input type="checkbox" name="${f.name}" value="${o}"${f.defaults?.includes(o) ? ' checked' : ''}><span>${o}</span></label>`).join('');
-    return `<fieldset class="field field-full"><legend>${esc(f.label)}</legend><div class="checks">${boxes}</div><div class="mini-actions"><button type="button" class="link-btn" data-check-all="${f.name}">Select all</button><button type="button" class="link-btn" data-check-none="${f.name}">Select none</button></div></fieldset>`;
+    return `<fieldset class="field field-full"><legend>${esc(f.label)}</legend><div class="checks">${boxes}</div><div class="field-tools"><button type="button" class="link-button" data-check-all="${f.name}">Select all</button><button type="button" class="link-button" data-check-none="${f.name}">Select none</button></div></fieldset>`;
   }
   if (f.type === 'provider') {
     const opts = Object.entries(DOH_PROVIDERS).map(([k, p]) => `<option value="${k}"${k === DEFAULT_PROVIDER ? ' selected' : ''}>${esc(p.label)}</option>`).join('');
-    return `<div class="field"><label for="${id}">${esc(f.label)}</label><select id="${id}" name="${f.name}">${opts}</select></div>`;
+    return `<div class="field"><label for="${id}">${esc(f.label)}</label><select class="select" id="${id}" name="${f.name}">${opts}</select></div>`;
   }
   if (f.type === 'select') {
     const opts = f.options.map((o) => `<option value="${o}"${f.defaults?.includes(o) ? ' selected' : ''}>${o}</option>`).join('');
-    return `<div class="field"><label for="${id}">${esc(f.label)}</label><select id="${id}" name="${f.name}">${opts}</select></div>`;
+    return `<div class="field"><label for="${id}">${esc(f.label)}</label><select class="select" id="${id}" name="${f.name}">${opts}</select></div>`;
   }
   const inputType = f.type === 'url' ? 'url' : f.type === 'number' ? 'number' : 'text';
   const extra = f.type === 'number' ? ' min="1" max="65535" inputmode="numeric"' : f.type === 'url' ? ' inputmode="url"' : ' inputmode="text"';
   const value = f.defaults?.[0] ? ` value="${esc(f.defaults[0])}"` : '';
-  return `<div class="field${f.type === 'number' ? '' : ' field-grow'}"><label for="${id}">${esc(f.label)}</label><input id="${id}" name="${f.name}" type="${inputType}"${extra}${value} placeholder="${esc(f.placeholder || '')}" autocomplete="off"${inputType === 'text' ? ' autocapitalize="off"' : ''} spellcheck="false"${f.required ? ' required' : ''}${described}>${hint}</div>`;
+  return `<div class="field${f.type === 'number' ? '' : ' field-grow'}"><label for="${id}">${esc(f.label)}</label><input class="input" id="${id}" name="${f.name}" type="${inputType}"${extra}${value} placeholder="${esc(f.placeholder || '')}" autocomplete="off"${inputType === 'text' ? ' autocapitalize="off"' : ''} spellcheck="false"${f.required ? ' required' : ''}${described}>${hint}</div>`;
 }
 
 /* ---------- pages ---------- */
@@ -152,42 +169,46 @@ export function renderToolPage(tool, siteUrl) {
   const category = CATEGORIES.find((c) => c.id === tool.category);
   const path = toolUrl(tool);
   const crumbItems = [{ name: 'Home', href: '/' }, { name: category.title, href: `/#${category.id}` }, { name: tool.title, href: path }];
-  const related = TOOL_RELATED[tool.id].map((r) => { const t = toolById(r.id); return `<li><a href="${toolUrl(t)}">${esc(r.text)}</a> <span class="muted">(${esc(t.title)})</span></li>`; }).join('');
+  const related = TOOL_RELATED[tool.id].map((r) => { const t = toolById(r.id); return `<li><a href="${toolUrl(t)}">${esc(r.text)}</a><span class="text-muted">${esc(t.title)}</span></li>`; }).join('');
   const api = API.find((a) => a.tool === tool.id);
-  const apiNote = api ? `    <p>Developers can call this tool over HTTP: see <a href="/docs/#${api.id}">the <code>${esc(api.path)}</code> endpoint documentation</a>.</p>\n` : '';
+  const apiNote = api ? `      <p>Developers can call this tool over HTTP: see <a href="/docs/#${api.id}">the <code>${esc(api.path)}</code> endpoint documentation</a>.</p>\n` : '';
   const title = `${tool.title} | ${SITE.name}`;
   const app = { '@type': 'WebApplication', '@id': `${siteUrl}${path}#app`, name: tool.title, description: tool.description, url: `${siteUrl}${path}`, applicationCategory: 'DeveloperApplication', operatingSystem: 'Any', browserRequirements: 'Requires JavaScript', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, mainEntityOfPage: { '@id': `${siteUrl}${path}#webpage` } };
   const body = `${nav(tool.id)}
-<main id="main" class="container" tabindex="-1" data-tool="${tool.id}">
-  ${crumbs(crumbItems)}
-  <h1>${icon(tool.icon)}<span>${esc(tool.title)}</span></h1>
-  <p class="lead">${esc(tool.description)}</p>
-  <section class="panel" aria-label="${esc(tool.title)} form">
-    <form id="tool-form" novalidate>
+<main id="main" class="container page" tabindex="-1" data-tool="${tool.id}">
+  <header class="page-header">
+    ${crumbs(crumbItems)}
+    <h1 class="page-title">${icon(tool.icon)}<span>${esc(tool.title)}</span></h1>
+    <p class="page-description">${esc(tool.description)}</p>
+  </header>
+  <section class="tool-panel" aria-label="${esc(tool.title)} form">
+    <form id="tool-form" class="tool-form" novalidate>
       ${tool.fields.map((f) => field(f)).join('\n      ')}
       <div class="actions">
-        <button type="submit" class="btn primary" id="submit-btn">${icon('magnifying-glass')}<span>Check</span></button>
+        <button type="submit" class="btn btn-primary" id="submit-btn">${icon('magnifying-glass')}<span>Check</span></button>
         <button type="button" class="btn" id="cancel-btn" hidden>${icon('xmark')}<span>Cancel</span></button>
         <button type="reset" class="btn" id="clear-btn">${icon('eraser')}<span>Clear</span></button>
       </div>
-      <p class="form-error" id="form-error" role="alert" hidden></p>
+      <p class="alert alert-danger" id="form-error" role="alert" hidden></p>
     </form>
-    <noscript><p class="form-error">This tool needs JavaScript to run queries.</p></noscript>
+    <noscript><p class="alert alert-danger">This tool needs JavaScript to run queries.</p></noscript>
   </section>
   <section id="results" class="results" aria-label="Results" data-state="empty">
     <div class="state state-empty">${icon('circle-info')}<p>Enter a value above and press Check. Results appear here.</p></div>
   </section>
-  <section class="prose" aria-labelledby="about-h">
-    <h2 id="about-h">About this tool</h2>
-    <p>${esc(notes.about)}</p>
-    <h3>Limitations</h3>
-    <ul>${notes.limits.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
-${apiNote}  </section>
-  <section class="prose" aria-labelledby="related-h">
-    <h2 id="related-h">Related tools</h2>
-    <ul class="related">${related}</ul>
-    <p><a href="/#${category.id}">Back to all ${esc(category.title)}</a></p>
-  </section>
+  <div class="tool-docs">
+    <section class="prose" aria-labelledby="about-h">
+      <h2 id="about-h">About this tool</h2>
+      <p>${esc(notes.about)}</p>
+      <h3>Limitations</h3>
+      <ul>${notes.limits.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+${apiNote}    </section>
+    <section class="prose" aria-labelledby="related-h">
+      <h2 id="related-h">Related tools</h2>
+      <ul class="related-list">${related}</ul>
+      <p><a href="/#${category.id}">Back to all ${esc(category.title)}</a></p>
+    </section>
+  </div>
 </main>
 ${footer()}`;
   return layout({
@@ -198,18 +219,20 @@ ${footer()}`;
 }
 
 export function renderHome(siteUrl) {
-  const sections = CATEGORIES.map((c) => `<section aria-labelledby="${c.id}-h" id="${c.id}" class="category">
-    <h2 id="${c.id}-h">${esc(c.title)}</h2>
-    <p class="muted">${esc(c.summary)}</p>
-    <ul class="cards">${toolsInCategory(c.id).map((t) => `<li class="card"><a href="${toolUrl(t)}">${icon(t.icon)}<h3>${esc(t.title)}</h3><p>${esc(t.summary)}</p></a></li>`).join('')}</ul>
+  const sections = CATEGORIES.map((c) => `<section aria-labelledby="${c.id}-h" id="${c.id}" class="page-section">
+    <h2 id="${c.id}-h" class="section-title">${esc(c.title)}</h2>
+    <p class="text-muted">${esc(c.summary)}</p>
+    <ul class="tool-grid">${toolsInCategory(c.id).map((t) => `<li class="tool-card"><a href="${toolUrl(t)}">${icon(t.icon)}<h3>${esc(t.title)}</h3><p>${esc(t.summary)}</p></a></li>`).join('')}</ul>
   </section>`).join('\n  ');
   const desc = `${SITE.description} Every result comes from a live query.`;
   const body = `${nav(null)}
-<main id="main" class="container" tabindex="-1">
-  <h1>Network and domain checker tools</h1>
-  <p class="lead">${esc(SITE.description)} Every result comes from a live query to a public DNS resolver, RDAP registry or the target server. Nothing is simulated, and when a service is unavailable you see the actual failure.</p>
+<main id="main" class="container page" tabindex="-1">
+  <header class="page-header">
+    <h1 class="page-title">Network and domain checker tools</h1>
+    <p class="page-description">${esc(SITE.description)} Every result comes from a live query to a public DNS resolver, RDAP registry or the target server. Nothing is simulated, and when a service is unavailable you see the actual failure.</p>
+  </header>
   ${sections}
-  <section class="prose" aria-labelledby="how-h">
+  <section class="prose page-section" aria-labelledby="how-h">
     <h2 id="how-h">How results are produced</h2>
     <ul>
       <li>DNS tools query public resolvers over DNS-over-HTTPS and name the resolver in every result.</li>
@@ -246,11 +269,13 @@ export function renderDocs(siteUrl) {
   const errors = table(['Code', 'HTTP status', 'Meaning'], Object.entries(ERROR_CODES).map(([c, [s, m]]) => [`<code>${c}</code>`, String(s), esc(m)]));
   const providers = table(['Value', 'Resolver', 'Endpoint'], Object.entries(DOH_PROVIDERS).map(([k, p]) => [`<code>${k}</code>`, esc(p.label), `<code>${esc(p.url)}</code>`]));
   const body = `${nav(null)}
-<main id="main" class="container" tabindex="-1">
+<main id="main" class="container page" tabindex="-1">
+  <header class="page-header">
   ${crumbs(crumbItems)}
-  <h1>${icon('book')}<span>API documentation</span></h1>
-  <p class="lead">The tools on this site are backed by a small, read-only JSON API. It exists to serve this website and is provided without any uptime guarantee. Machine-readable descriptions: <a href="/openapi.json">OpenAPI 3.1 (JSON)</a> and <a href="/llms.txt">llms.txt</a>.</p>
-  <section class="prose" aria-labelledby="overview-h">
+  <h1 class="page-title">${icon('book')}<span>API documentation</span></h1>
+  <p class="page-description">The tools on this site are backed by a small, read-only JSON API. It exists to serve this website and is provided without any uptime guarantee. Machine-readable descriptions: <a href="/openapi.json">OpenAPI 3.1 (JSON)</a> and <a href="/llms.txt">llms.txt</a>.</p>
+  </header>
+  <section class="prose page-section" aria-labelledby="overview-h">
     <h2 id="overview-h">Overview</h2>
     <ul>
       <li>All endpoints use <code>GET</code> and return <code>application/json; charset=utf-8</code>.</li>
@@ -261,19 +286,19 @@ export function renderDocs(siteUrl) {
     <h3>Response format</h3>
     <p>Success: <code>{"ok": true, ...}</code> with endpoint-specific fields. Failure: <code>{"ok": false, "error": {"code": "...", "message": "...", "details": {}}}</code> with a matching HTTP status. Upstream failures that still allow partial output (for example one resolver timing out) are reported per item as <code>status: "TIMEOUT"</code> or <code>"ERROR"</code>, never as a fabricated success.</p>
   </section>
-  <section class="prose" aria-labelledby="endpoints-h">
+  <section class="prose page-section" aria-labelledby="endpoints-h">
     <h2 id="endpoints-h">Endpoints</h2>
     ${API.map(endpointDoc).join('\n    ')}
   </section>
-  <section class="prose" aria-labelledby="errors-h"><h2 id="errors-h">Error codes</h2>${errors}</section>
-  <section class="prose" aria-labelledby="types-h">
+  <section class="prose page-section" aria-labelledby="errors-h"><h2 id="errors-h">Error codes</h2>${errors}</section>
+  <section class="prose page-section" aria-labelledby="types-h">
     <h2 id="types-h">Supported DNS record types</h2>
     <p>${DNS_TYPE_LIST.map((t) => `<code>${t}</code>`).join(', ')}. Propagation supports A, AAAA, CNAME, MX, NS and TXT.</p>
     <h3>DNS-over-HTTPS resolvers</h3>
     ${providers}
     <p>Resolvers are recursive and cache answers. Their locations are not verified, so none are reported.</p>
   </section>
-  <section class="prose" aria-labelledby="limits-h">
+  <section class="prose page-section" aria-labelledby="limits-h">
     <h2 id="limits-h">Data sources and limits</h2>
     <ul>
       <li><strong>RDAP:</strong> the server is found in the <a href="https://data.iana.org/rdap/dns.json" rel="noopener">IANA bootstrap registry</a>, cached for 24 hours per instance. Only HTTPS endpoints are used. TLDs missing from the registry return <code>UNSUPPORTED_TLD</code>.</li>
@@ -297,19 +322,21 @@ export function renderPrivacy(siteUrl) {
   const crumbItems = [{ name: 'Home', href: '/' }, { name: 'Privacy and data handling', href: path }];
   const desc = 'What happens to the domains, URLs and IP addresses you enter in Checker Tools, which third parties receive them, and what this site does not do.';
   const body = `${nav(null)}
-<main id="main" class="container" tabindex="-1">
+<main id="main" class="container page" tabindex="-1">
+  <header class="page-header">
   ${crumbs(crumbItems)}
-  <h1>${icon('shield-halved')}<span>Privacy and data handling</span></h1>
-  <p class="lead">A plain description of how queries are handled. It is not legal advice, and it describes this software, not the policies of the third parties named below.</p>
-  <section class="prose" aria-labelledby="stores-h">
+  <h1 class="page-title">${icon('shield-halved')}<span>Privacy and data handling</span></h1>
+  <p class="page-description">A plain description of how queries are handled. It is not legal advice, and it describes this software, not the policies of the third parties named below.</p>
+  </header>
+  <section class="prose page-section" aria-labelledby="stores-h">
     <h2 id="stores-h">What this site stores</h2>
     <ul>
-      <li>There is no database, no user accounts, no cookies set by this site and no analytics or advertising scripts in the site's own code. If Web Analytics is enabled on the hosting account, Cloudflare may try to inject its beacon script; this site's Content Security Policy only allows its own scripts, so a browser blocks it and may log a console message.</li>
+      <li>There is no database, no user accounts, no cookies set by this site and no advertising scripts. The hosting account has Cloudflare Web Analytics enabled: Cloudflare adds its beacon script to pages, which reports page views and performance timings to Cloudflare without cookies. The Content Security Policy allows only that beacon and this site's own scripts. Nothing you type into a tool is sent to it.</li>
       <li>Rate limiting keeps a short-lived counter per client address in memory of the serving instance only.</li>
       <li>After a successful check, the page puts your input in its own address (for example <code>?name=example.com</code>) so you can share or reload the result. That address is visible in your browser history.</li>
     </ul>
   </section>
-  <section class="prose" aria-labelledby="third-h">
+  <section class="prose page-section" aria-labelledby="third-h">
     <h2 id="third-h">Who receives what you enter</h2>
     <ul>
       <li><strong>DNS tools:</strong> the domain name goes to the DNS-over-HTTPS resolver you select (Cloudflare, Google, AdGuard, NextDNS or DNS.SB). Propagation sends it to all five.</li>
@@ -319,7 +346,7 @@ export function renderPrivacy(siteUrl) {
       <li><strong>Hosting:</strong> the site and API run on Cloudflare Pages, which processes standard request metadata under Cloudflare's own policies.</li>
     </ul>
   </section>
-  <section class="prose" aria-labelledby="care-h">
+  <section class="prose page-section" aria-labelledby="care-h">
     <h2 id="care-h">Things to be aware of</h2>
     <ul>
       <li>Do not enter secrets in URLs. A URL you check is sent to its server, including any query string.</li>
@@ -339,7 +366,7 @@ ${footer()}`;
 
 export function render404(siteUrl) {
   const body = `${nav(null)}
-<main id="main" class="container" tabindex="-1"><h1>Page not found</h1><p class="lead">That page does not exist. Choose a tool from the menu or go to the <a href="/">home page</a>.</p></main>
+<main id="main" class="container page" tabindex="-1"><header class="page-header"><h1 class="page-title">Page not found</h1><p class="page-description">That page does not exist. Choose a tool from the Tools menu or go to the <a href="/">home page</a>.</p></header></main>
 ${footer()}`;
   return layout({
     headHtml: head({ title: `Page not found | ${SITE.name}`, description: 'The requested page does not exist. Use the menu to open one of the DNS, RDAP, HTTP, SSL or IP checker tools.', path: '/404.html', siteUrl, noindex: true }),
@@ -402,7 +429,7 @@ ${endpoints}
 ## Security and privacy
 
 - Outbound requests are limited to public internet destinations: http/https only, ports 80, 443, 8080 and 8443, private/loopback/link-local/reserved addresses blocked, redirects revalidated.
-- No accounts, cookies, database or analytics. See the privacy page for details.
+- No accounts, cookies or database. The hosting account runs Cloudflare Web Analytics (cookieless page-view and performance reporting); see the privacy page for details.
 - Adding this file does not guarantee that any AI system will index or cite this site.
 `;
 }
@@ -437,7 +464,8 @@ export function renderOpenApi(siteUrl) {
 }
 
 export function renderHeaders() {
-  const csp = `default-src 'self'; script-src 'self' '${BOOT_HASH}'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
+  // Cloudflare Web Analytics (enabled on the hosting account) injects a beacon script and reports to cloudflareinsights.com.
+  const csp = `default-src 'self'; script-src 'self' '${BOOT_HASH}' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
   return `/*
   Content-Security-Policy: ${csp}
   X-Content-Type-Options: nosniff

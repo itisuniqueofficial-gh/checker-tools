@@ -31,7 +31,7 @@ for (const route of ['/', '/dns-checker/', '/http-headers-checker/', '/docs/']) 
     await page.goto(route, { waitUntil: 'load' });
     await page.waitForTimeout(1500);
     // Exercise interactions that matter for INP
-    if (await page.locator('.nav-toggle').isVisible()) { await page.tap('.nav-toggle'); await page.tap('.nav-toggle'); }
+    if (await page.locator('.menu-toggle').isVisible()) { await page.tap('.menu-toggle'); await page.tap('.menu-toggle'); }
     if (route === '/dns-checker/') {
       await page.route('**/api/dns*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, query: { name: 'example.com' }, results: [{ name: 'example.com', type: 'A', resolver: 'x', source: 'x', status: 'NOERROR', timeMs: 1, answers: Array.from({ length: 40 }, (_, i) => ({ name: 'example.com', type: 'A', ttl: 60, value: `192.0.2.${i}` })) }] }) }));
       await page.fill('[name=name]', 'example.com');
@@ -44,7 +44,8 @@ for (const route of ['/', '/dns-checker/', '/http-headers-checker/', '/docs/']) 
     expect(m.lcp, 'LCP').toBeLessThanOrEqual(2500);
     expect(m.cls, 'CLS').toBeLessThanOrEqual(0.1);
     expect(m.inp, 'interaction latency (INP proxy)').toBeLessThanOrEqual(200);
-    expect(bytes.font, 'no web fonts are loaded').toBe(0);
+    expect(bytes.font, 'one self-hosted variable font').toBeLessThan(60000);
+    expect(bytes.css, 'CSS transferred').toBeLessThan(30000);
     expect(bytes.js, 'JavaScript transferred (uncompressed)').toBeLessThan(80000);
     await context.close();
   });

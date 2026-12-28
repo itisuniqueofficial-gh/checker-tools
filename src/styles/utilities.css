@@ -1,0 +1,45 @@
+/* Small single-purpose helpers and user-preference overrides. Loaded late so they win without !important. */
+[hidden] {
+  display: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+
+  .spinner {
+    border-color: var(--color-primary);
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .badge {
+    border-color: currentcolor;
+  }
+
+  .btn,
+  .tool-card,
+  .alert,
+  .result-block {
+    border: 1px solid CanvasText;
+  }
+}

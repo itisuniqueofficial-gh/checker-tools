@@ -27,7 +27,7 @@ mountTool({
       block('Response', kvList([
         ['Status', d.status ? h('span', {}, badge(`${d.status} ${httpStatusText(d.status, d.statusText)}`, statusKind(d.status))) : undefined],
         ['Response time', d.responseTimeMs != null ? formatDuration(d.responseTimeMs) : undefined],
-        ['Final URL', d.finalUrl], ['Content type', d.contentType], ['Content length', d.contentLength != null ? `${d.contentLength} bytes` : undefined],
+        ['Final URL', d.finalUrl, 'mono'], ['Content type', d.contentType], ['Content length', d.contentLength != null ? `${d.contentLength} bytes` : undefined],
         ['Server', lower.get('server')?.join(', ') || (d.status ? 'Not exposed' : undefined)],
         ['Powered by', lower.get('x-powered-by')?.join(', ')],
       ])),
@@ -39,6 +39,6 @@ mountTool({
         block('Cache headers', cache.length ? resultsTable(cols, rows(cache)) : h('p', {}, 'No cache-related headers were sent.')),
         block('CORS headers', cors.length ? resultsTable(cols, rows(cors)) : h('p', {}, 'No Access-Control-* headers were sent for this request. CORS headers are often sent only when a request includes an Origin header.')),
         block(`All headers (${hs.length})`, resultsTable(cols, rows(hs)))) : null,
-      h('p', { class: 'meta' }, d.note));
+      h('p', { class: 'result-meta' }, d.note));
   },
 });

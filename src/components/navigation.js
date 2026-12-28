@@ -1,18 +1,34 @@
-// Mobile menu toggle. The navigation itself is static HTML generated at build time.
+// Tools menu: a disclosure button that shows or hides the menu panel.
+// Click/Enter/Space toggle it, Escape closes it and returns focus, clicking outside or tabbing away closes it.
+// Nothing depends on hover. Without JavaScript the panel is rendered open as a normal block.
 export function initNavigation() {
-  const btn = document.querySelector('.nav-toggle');
-  const nav = document.getElementById('site-nav');
-  if (!btn || !nav) return;
+  const header = document.querySelector('.site-header');
+  const toggle = header?.querySelector('.menu-toggle');
+  const panel = document.getElementById('tools-menu');
+  if (!header || !toggle || !panel) return;
+
+  const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
   const set = (open) => {
-    nav.classList.toggle('open', open);
-    btn.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-expanded', String(open));
+    panel.classList.toggle('is-open', open);
   };
-  btn.addEventListener('click', () => set(!nav.classList.contains('open')));
+
+  toggle.addEventListener('click', () => set(!isOpen()));
+
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && nav.classList.contains('open')) {
-      set(false);
-      btn.focus();
-    }
+    if (e.key !== 'Escape' || !isOpen()) return;
+    const hadFocus = header.contains(document.activeElement);
+    set(false);
+    if (hadFocus) toggle.focus();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (isOpen() && !header.contains(e.target)) set(false);
+  });
+
+  // Keyboard users leaving the header (Tab past the last link) close the menu.
+  header.addEventListener('focusout', (e) => {
+    if (isOpen() && e.relatedTarget && !header.contains(e.relatedTarget)) set(false);
   });
 }
 

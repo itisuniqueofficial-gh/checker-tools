@@ -1,4 +1,5 @@
 import { mountTool } from '../shared/tool-page.js';
+import { alert } from '../../components/alert.js';
 import { h } from '../../core/dom.js';
 import { badge, block, resultsTable } from '../../components/results-table.js';
 import { statusBadge, validateName } from '../dns/shared.js';
@@ -15,7 +16,7 @@ mountTool({
     const s = d.summary;
     const verdict = !s.answered ? badge('No resolver answered', 'err') : s.consistent ? badge('All answering resolvers agree', 'ok') : badge(`${s.distinctAnswerSets} different answer sets`, 'warn');
     return h('div', {},
-      h('p', { class: 'note' }, d.disclaimer),
+      alert('warning', d.disclaimer),
       block(`${d.type} answers for ${d.name}`, resultsTable([
         { key: 'resolver', label: 'Resolver' },
         { key: 'status', label: 'Status', render: (r) => statusBadge(r.status) },
@@ -24,6 +25,6 @@ mountTool({
         { key: 'comparison', label: 'Comparison', render: (r) => badge(r.comparison === 'match' ? 'Matches majority' : r.comparison === 'differs' ? 'Differs' : 'Unavailable', r.comparison === 'match' ? 'ok' : r.comparison === 'differs' ? 'warn' : 'err') },
         { key: 'timeMs', label: 'Time', num: true, render: (r) => `${r.timeMs} ms` },
       ], d.rows), verdict),
-      h('p', { class: 'meta' }, `${s.answered} of ${s.queried} resolvers answered. Resolver locations are not verified and are not shown.`));
+      h('p', { class: 'result-meta' }, `${s.answered} of ${s.queried} resolvers answered. Resolver locations are not verified and are not shown.`));
   },
 });

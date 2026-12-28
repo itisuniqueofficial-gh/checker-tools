@@ -2,13 +2,36 @@ import { readFileSync } from 'node:fs';
 
 export const VIEWPORTS = [
   { name: '320', width: 320, height: 640 },
+  { name: '360', width: 360, height: 740 },
   { name: '375', width: 375, height: 667 },
-  { name: '768-portrait', width: 768, height: 1024 },
-  { name: '1024-landscape', width: 1024, height: 768 },
+  { name: '390', width: 390, height: 844 },
+  { name: '430', width: 430, height: 932 },
+  { name: '768', width: 768, height: 1024 },
+  { name: '1024', width: 1024, height: 768 },
+  { name: '1280', width: 1280, height: 800 },
   { name: '1440', width: 1440, height: 900 },
   { name: '1920', width: 1920, height: 1080 },
   { name: '2560-ultrawide', width: 2560, height: 1080 },
 ];
+
+/** Pairs of elements inside `selectors` groups that overlap by more than 2px in both axes. */
+export const findOverlaps = () => {
+  const groups = ['.header-bar > *', '.header-nav > *', '.tool-form > *', '.actions > *', '.footer-grid > *', '.footer-bottom > *', '.menu-grid > *', '.tool-grid > *', '.tool-docs > *', '.result-head > *', '.result-tools > *'];
+  const out = [];
+  for (const sel of groups) {
+    const els = [...document.querySelectorAll(sel)].filter((e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden');
+    for (let i = 0; i < els.length; i++) {
+      for (let j = i + 1; j < els.length; j++) {
+        const a = els[i].getBoundingClientRect();
+        const b = els[j].getBoundingClientRect();
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (w > 2 && h > 2) out.push(`${sel}: ${els[i].className || els[i].tagName} overlaps ${els[j].className || els[j].tagName}`);
+      }
+    }
+  }
+  return out;
+};
 
 /** Routes come from the generated sitemap, so new pages are covered automatically. */
 export const ROUTES = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>https?:\/\/[^/]+(\/[^<]*)<\/loc>/g)].map((m) => m[1]);

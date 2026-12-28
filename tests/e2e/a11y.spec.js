@@ -22,8 +22,8 @@ for (const vp of [{ width: 375, height: 667 }, { width: 1440, height: 900 }]) {
     test('mobile menu open', async ({ page }) => {
       test.skip(vp.width > 900, 'menu toggle is mobile only');
       await page.goto('/');
-      await page.click('.nav-toggle');
-      await expect(page.locator('#site-nav')).toBeVisible();
+      await page.click('.menu-toggle');
+      await expect(page.locator('#tools-menu')).toBeVisible();
       await audit(page, 'menu open');
     });
 
@@ -91,15 +91,15 @@ test.describe('keyboard and focus', () => {
   test('mobile menu: toggle state, Escape closes and returns focus', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto('/');
-    const toggle = page.locator('.nav-toggle');
+    const toggle = page.locator('.menu-toggle');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await toggle.focus();
     await page.keyboard.press('Enter');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('#site-nav')).toBeVisible();
+    await expect(page.locator('#tools-menu')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('#site-nav')).toBeHidden();
+    await expect(page.locator('#tools-menu')).toBeHidden();
     await expect(toggle).toBeFocused();
   });
 });
@@ -110,8 +110,8 @@ test.describe('target size (WCAG 2.5.8) and reduced motion', () => {
       await page.setViewportSize(vp);
       for (const route of ['/', '/dns-checker/', '/http-headers-checker/', '/docs/']) {
         await page.goto(route);
-        if (vp.width < 900) await page.click('.nav-toggle');
-        const small = await page.evaluate(() => [...document.querySelectorAll('button, input:not([type=hidden]), select, nav a, .card a, .skip-link')]
+        if (vp.width < 900) await page.click('.menu-toggle');
+        const small = await page.evaluate(() => [...document.querySelectorAll('button, input:not([type=hidden]), select, .menu-link, .header-link, .tool-card a, .breadcrumbs a, .skip-link')]
           .filter((el) => el.offsetParent !== null && !el.closest('[hidden]') && !el.classList.contains('skip-link'))
           .map((el) => { const r = (el.closest('label') || el).getBoundingClientRect(); return { el: `${el.tagName}.${el.className}[${el.getAttribute('name') || el.textContent.trim().slice(0, 15)}]`, w: r.width, h: r.height }; })
           .filter((b) => b.w < 24 || b.h < 24));

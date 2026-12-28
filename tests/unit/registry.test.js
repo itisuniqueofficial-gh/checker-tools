@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { TOOLS, TOOL_NOTES, TOOL_RELATED, CATEGORIES, toolById } from '../../src/core/tools.js';
 import { API, ERROR_CODES, endpointOptions } from '../../src/core/api-spec.js';
-import { renderLlms, renderOpenApi, renderSitemap, renderRobots, renderToolPage, renderDocs, renderHome } from '../../scripts/lib/templates.js';
+import { renderHeaders, renderLlms, renderOpenApi, renderSitemap, renderRobots, renderToolPage, renderDocs, renderHome } from '../../scripts/lib/templates.js';
 import { ICON_NAMES, iconName } from '../../scripts/lib/icons.js';
 
 const SITE = 'https://example.test';
@@ -73,4 +73,12 @@ test('page templates are well formed and escape content', () => {
 test('every sprite icon exists in Font Awesome and is referenced icons are all defined', () => {
   for (const t of TOOLS) assert.ok(ICON_NAMES.includes(iconName(t.icon)));
   for (const n of ICON_NAMES) assert.ok(existsSync(`node_modules/@fortawesome/fontawesome-free/svgs/solid/${n}.svg`), n);
+});
+
+test('CSP allows only self, the boot hash and the documented Cloudflare Web Analytics origins', () => {
+  const csp = renderHeaders().split('Content-Security-Policy: ')[1].split('\n')[0];
+  assert.match(csp, /script-src 'self' 'sha256-[A-Za-z0-9+/=]+' https:\/\/static\.cloudflareinsights\.com;/);
+  assert.match(csp, /connect-src 'self' https:\/\/cloudflareinsights\.com;/);
+  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|\*/);
+  assert.match(csp, /frame-ancestors 'none'/);
 });

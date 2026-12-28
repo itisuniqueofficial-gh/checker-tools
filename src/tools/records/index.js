@@ -12,7 +12,7 @@ mountTool({
     const empty = d.results.filter((r) => !r.answers.length && (r.status === 'NOERROR' || r.status === 'NXDOMAIN'));
     const failed = d.results.filter((r) => !['NOERROR', 'NXDOMAIN'].includes(r.status));
     return h('div', {},
-      h('p', { class: 'meta' }, `Resolver: ${d.results[0].resolver}. ${rows.length} record(s) across ${d.results.length} type(s) queried.`),
+      h('p', { class: 'result-meta' }, `Resolver: ${d.results[0].resolver}. ${rows.length} record(s) across ${d.results.length} type(s) queried.`),
       block('Records', rows.length
         ? resultsTable([
           { key: 'type', label: 'Type' },

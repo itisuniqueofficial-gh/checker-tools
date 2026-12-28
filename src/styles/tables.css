@@ -1,0 +1,146 @@
+/*
+ * Data tables. Below 44rem of *available* width (a container query, not a viewport query, so a
+ * narrow results panel on a wide screen also adapts) rows become labelled blocks. From 44rem they are
+ * real tables. Explicit ARIA roles are added in markup so the stacked form keeps table semantics.
+ */
+.table-wrap {
+  width: 100%;
+  container-type: inline-size;
+}
+
+.data-table {
+  width: 100%;
+  font-size: 0.9375rem;
+}
+
+.data-table caption {
+  padding: var(--space-2);
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+}
+
+/* stacked (default) */
+.data-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.data-table,
+.data-table tbody,
+.data-table tr,
+.data-table td {
+  display: block;
+  width: 100%;
+}
+
+.data-table tr {
+  padding-block: var(--space-2);
+  border-block-end: var(--border);
+}
+
+.data-table tbody tr:last-child {
+  border-block-end: 0;
+}
+
+.data-table td {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: 2px var(--space-2);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.data-table td::before {
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  content: attr(data-label);
+}
+
+.data-table .badge {
+  justify-self: start;
+}
+
+.cell-code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-mono);
+}
+
+.cell-num,
+.cell-nowrap {
+  white-space: nowrap;
+}
+
+.cell-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* table layout when there is room */
+@container (min-width: 44rem) {
+  .data-table {
+    display: table;
+    width: 100%;
+  }
+
+  .data-table thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .data-table tbody {
+    display: table-row-group;
+    width: auto;
+  }
+
+  .data-table tr {
+    display: table-row;
+    width: auto;
+    padding: 0;
+    border-block-end: 0;
+  }
+
+  .data-table th,
+  .data-table td {
+    display: table-cell;
+    width: auto;
+    min-width: 7ch;
+    padding: var(--space-2) var(--space-3);
+    text-align: left;
+    vertical-align: baseline;
+    border-block-end: var(--border);
+    overflow-wrap: anywhere;
+  }
+
+  .data-table th {
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+    background: var(--color-surface);
+  }
+
+  .data-table td.cell-code {
+    min-width: 14ch;
+  }
+
+  .data-table td::before {
+    content: none;
+  }
+
+  .data-table tbody tr:last-child td {
+    border-block-end: 0;
+  }
+
+  .data-table td.cell-num,
+  .data-table td.cell-nowrap {
+    white-space: nowrap;
+  }
+}

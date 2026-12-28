@@ -1,0 +1,199 @@
+/*
+ * Header, tools menu (disclosure dropdown) and breadcrumbs.
+ * Without JavaScript the menu is a normal block under the header. With JavaScript (`.js` is set
+ * before first paint) it is closed until the toggle button is activated. There is no hover-only behaviour.
+ */
+.site-header {
+  position: relative;
+  z-index: var(--z-header);
+  background: var(--color-background);
+  border-block-end: var(--border);
+}
+
+.header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--header-height);
+  padding-block: var(--space-1);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-snug);
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--color-text);
+}
+
+.brand .icon {
+  color: var(--color-primary);
+  font-size: 1.25em;
+}
+
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.header-link {
+  display: none;
+  align-items: center;
+  min-height: var(--control-height);
+  padding-inline: var(--space-3);
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.header-link:hover {
+  color: var(--color-primary);
+  background: var(--color-surface-muted);
+}
+
+.header-link[aria-current="page"] {
+  color: var(--color-primary);
+}
+
+.menu-toggle {
+  display: none;
+}
+
+.menu-toggle .menu-chevron {
+  font-size: 0.75em;
+  transition: transform var(--transition-normal);
+}
+
+.menu-toggle[aria-expanded="true"] .menu-chevron {
+  transform: rotate(180deg);
+}
+
+.menu-toggle.is-current {
+  color: var(--color-primary);
+}
+
+.js .menu-toggle {
+  display: inline-flex;
+}
+
+.menu-panel {
+  max-height: calc(100vh - var(--header-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-background);
+  border-block-start: var(--border);
+}
+
+.js .menu-panel {
+  display: none;
+}
+
+.js .menu-panel.is-open {
+  display: block;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4) var(--space-5);
+  padding-block: var(--space-4) var(--space-5);
+}
+
+.menu-group {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.menu-group-title {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.menu-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--menu-link-height);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.menu-link:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-primary);
+}
+
+.menu-link[aria-current="page"] {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+  background: var(--color-primary-soft);
+}
+
+.menu-link .icon {
+  color: var(--color-text-muted);
+}
+
+.menu-link[aria-current="page"] .icon {
+  color: var(--color-primary);
+}
+
+/* Breadcrumbs */
+.breadcrumbs {
+  margin-block-end: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0;
+  list-style: none;
+}
+
+.breadcrumbs li + li::before {
+  margin-inline: var(--space-2);
+  content: "/";
+}
+
+.breadcrumbs a {
+  display: inline-block;
+  min-height: 1.75rem;
+  padding-block: 0.125rem;
+  color: var(--color-text-muted);
+}
+
+.breadcrumbs a:hover {
+  color: var(--color-primary);
+}

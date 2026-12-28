@@ -1,0 +1,16 @@
+/*
+ * Single entry point. The build inlines these imports, in this order, into one file
+ * (public/assets/<hash>/css/main.css), so the browser makes one request.
+ * Order = dependency order: tokens, reset, base type, structure, components, features, overrides, breakpoints.
+ */
+@import "variables.css";
+@import "reset.css";
+@import "typography.css";
+@import "layout.css";
+@import "navigation.css";
+@import "components.css";
+@import "forms.css";
+@import "tables.css";
+@import "tools.css";
+@import "utilities.css";
+@import "responsive.css";
