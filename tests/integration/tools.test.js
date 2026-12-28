@@ -24,8 +24,18 @@ for (const tool of TOOLS.filter((t) => t.mode === 'server')) {
     assert.ok(['pass', 'warn', 'fail', 'info'].includes(report.status), 'status');
     assert.ok(report.headline && report.headline.length > 10, 'headline');
     assert.ok(Array.isArray(report.findings) && Array.isArray(report.sections), 'shape');
+    // Our own wording must never contain programming placeholders (third-party data in tables, such as a URL ending in /NaN, may).
+    const own = [report.headline, ...report.findings.flatMap((f) => [f.title, f.evidence, f.remediation]), ...report.notes, ...report.unavailable.map((u) => `${u.what} ${u.reason}`)].filter(Boolean).join('\n');
+    assert.doesNotMatch(own, /\bundefined\b|\bNaN\b|\[object Object\]|null null/, 'no leaked placeholders');
+    const providerDown = THIRD_PARTY.has(tool.id) && report.providers.length > 0 && report.providers.every((p) => p.status !== 'ok');
+    if (providerDown) {
+      // A free provider that is rate limited or down from this network is a real, honestly reported outcome: it must say so and invent nothing.
+      assert.equal(report.status, 'fail', `${tool.id}: provider failure must be reported as a failure`);
+      assert.equal(report.sections.length, 0, `${tool.id}: no data sections when every provider failed`);
+      console.log(`${tool.id}: every provider unavailable from this network (${report.providers.map((p) => `${p.name}: ${p.note || p.status}`).join('; ')})`);
+      return;
+    }
     assert.match(text, tool.expect, `${tool.id} output should match ${tool.expect}`);
-    assert.doesNotMatch(text, /undefined|NaN|\[object Object\]|null null/, 'no leaked placeholders');
     assert.ok(ctx.budget.used <= ctx.budget.limit, 'stayed within the subrequest budget');
     for (const f of report.findings) assert.ok(f.title && ['critical', 'high', 'medium', 'low', 'info'].includes(f.severity));
   });
