@@ -1,21 +1,23 @@
-/* Page skeleton: fluid full-width container, page header, stacked page sections, content boxes, grids and footer. */
-.container {
+/* Page skeleton: the one centred site container, page layout, content boxes, content grids and footer. */
+.site-container {
   width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
   padding-inline: var(--gutter);
 }
 
-.page {
+.page-layout {
   flex: 1;
   min-width: 0;
   padding-block: var(--space-6) var(--space-8);
 }
 
-.page:focus {
+.page-layout:focus {
   outline: none;
 }
 
 /* every direct child of main is separated by the same gap */
-.page > * + * {
+.page-layout > * + * {
   margin-block-start: var(--space-6);
 }
 
@@ -25,8 +27,9 @@
   gap: var(--space-2);
 }
 
-/* Content box: the one bordered white container used for forms, results, help text and documentation. */
-.box {
+/* Content box: the one bordered white container for every major section (search, tool input, results, help,
+   related tools, documentation, header, footer). It fills the width of its parent. */
+.content-box {
   min-width: 0;
   padding: var(--box-padding);
   background: var(--color-surface);
@@ -47,31 +50,30 @@
   margin-block-start: var(--space-4);
 }
 
-/* Grid of independent boxes that fills the width: 1 column on phones, more as space allows. */
-.box-grid {
+/* Grid of independent boxes: one column on phones, two inside the desktop container. */
+.content-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
   gap: var(--space-4);
   align-items: start;
 }
 
-.box-grid > .span-full {
+.content-grid > .span-full {
   grid-column: 1 / -1;
 }
 
-/* Footer */
+/* Footer: a content box inside the site container */
 .site-footer {
+  padding-block-end: var(--space-6);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-  background: var(--color-surface);
-  border-block-start: var(--border);
 }
 
 .footer-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: var(--space-6);
-  padding-block: var(--space-8) var(--space-6);
+  padding-block-end: var(--space-6);
 }
 
 .footer-title {
@@ -100,7 +102,7 @@
 .footer-bottom {
   display: grid;
   gap: var(--space-2);
-  padding-block: var(--space-4);
+  padding-block-start: var(--space-4);
   color: var(--color-text);
   border-block-start: var(--border);
 }

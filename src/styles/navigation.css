@@ -5,8 +5,12 @@
 .site-header {
   position: relative;
   z-index: var(--z-header);
-  background: var(--color-surface);
-  border-block-end: var(--border);
+  padding-block-start: var(--space-4);
+}
+
+/* positioning context for the desktop dropdown, so it lines up with the header box */
+.header-inner {
+  position: relative;
 }
 
 .header-bar {
@@ -87,11 +91,10 @@
 }
 
 .menu-panel {
-  max-height: calc(100vh - 4rem);
+  max-height: calc(100vh - 6rem);
+  margin-block-start: var(--space-2);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--color-surface);
-  border-block-start: var(--border);
 }
 
 .js .menu-panel {
@@ -106,7 +109,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
-  padding-block: var(--space-4) var(--space-6);
 }
 
 .menu-group {

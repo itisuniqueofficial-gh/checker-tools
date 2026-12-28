@@ -149,14 +149,17 @@ test.describe('shared design system on every page', () => {
         inline: document.querySelectorAll('[style]').length + document.querySelectorAll('body style, head style').length,
         header: Boolean(document.querySelector('body > header.site-header')),
         footer: Boolean(document.querySelector('body > footer.site-footer')),
-        boxes: document.querySelectorAll('main .box, main .tool-card, main .result-block').length,
-        boxRadius: [...document.querySelectorAll('main .box')].map((b) => getComputedStyle(b).borderTopLeftRadius),
+        boxes: document.querySelectorAll('main .content-box, main .tool-card, main .result-block').length,
+        boxRadius: [...document.querySelectorAll('main .content-box')].map((b) => getComputedStyle(b).borderTopLeftRadius),
+        // the header box, main and the footer box share one centred container
+        frame: ['.header-bar', 'main', '.footer-box'].map((sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? [Math.round(r.left), Math.round(r.right)] : null; }),
       }));
       if (JSON.stringify(info.sheets) !== '["/css/main.css"]') bad.push(`${route}: stylesheets ${info.sheets}`);
       if (info.inline) bad.push(`${route}: ${info.inline} inline styles`);
       if (!info.header || !info.footer) bad.push(`${route}: missing shared header or footer`);
       if (route !== '/404.html' && !info.boxes) bad.push(`${route}: no boxed content`);
       if (info.boxRadius.some((r) => r !== '6px')) bad.push(`${route}: box radius ${info.boxRadius}`);
+      if (info.frame.some((f) => !f)) bad.push(`${route}: missing header box, main or footer box`);
     }
     expect(bad).toEqual([]);
   });
@@ -185,4 +188,32 @@ test.describe('shared design system on every page', () => {
     await expect.poll(() => page.evaluate(() => window.__copied[0])).toBe(expected);
     await expect(page.locator('#announcer')).toContainText('Example copied');
   });
+});
+
+test.describe('centred boxed container', () => {
+  for (const [w, gutter] of [[320, 16], [375, 16], [768, 24], [1024, 32], [1440, 32], [1920, 32]]) {
+    test(`header, main and footer align in one container at ${w}px`, async ({ page }) => {
+      test.setTimeout(ROUTES.length * 2000);
+      await page.setViewportSize({ width: w, height: 900 });
+      const bad = [];
+      for (const route of ROUTES) {
+        await page.goto(route);
+        const f = await page.evaluate(() => {
+          const r = (sel) => document.querySelector(sel).getBoundingClientRect();
+          const main = document.querySelector('main');
+          const cs = getComputedStyle(main);
+          // content edges of main = container minus its padding
+          const m = r('main');
+          return { header: [r('.header-bar').left, r('.header-bar').right], content: [m.left + parseFloat(cs.paddingLeft), m.right - parseFloat(cs.paddingRight)], footer: [r('.footer-box').left, r('.footer-box').right], width: m.width, vw: document.documentElement.clientWidth };
+        });
+        const near = (a, b) => Math.abs(a - b) < 1;
+        const expectedWidth = Math.min(f.vw, 1280);
+        if (!near(f.width, expectedWidth)) bad.push(`${route}: container ${f.width}px, expected ${expectedWidth}px`);
+        if (!near(f.content[0], (f.vw - expectedWidth) / 2 + gutter)) bad.push(`${route}: left edge ${f.content[0]}`);
+        if (!near(f.header[0], f.content[0]) || !near(f.header[1], f.content[1])) bad.push(`${route}: header box ${f.header} vs content ${f.content}`);
+        if (!near(f.footer[0], f.content[0]) || !near(f.footer[1], f.content[1])) bad.push(`${route}: footer box ${f.footer} vs content ${f.content}`);
+      }
+      expect(bad).toEqual([]);
+    });
+  }
 });

@@ -27,7 +27,7 @@
   .badge,
   .alert,
   .state,
-  .box,
+  .content-box,
   .tool-card a,
   .result-block {
     border: var(--border-width) solid CanvasText;

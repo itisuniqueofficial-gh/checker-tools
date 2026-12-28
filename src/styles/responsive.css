@@ -60,12 +60,12 @@
     --gutter: var(--space-8);
   }
 
-  /* the menu becomes a dropdown over the content, separated by a border (no shadow) */
+  /* the menu becomes a dropdown box over the content, aligned with the header box (no shadow, stronger border) */
   .js .menu-panel {
     position: absolute;
-    inset-inline: 0;
+    inset-inline: var(--gutter);
     top: 100%;
     z-index: var(--z-dropdown);
-    border-block-end: var(--border-strong);
+    border-color: var(--color-border-strong);
   }
 }

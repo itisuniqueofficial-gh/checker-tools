@@ -37,21 +37,23 @@ function menuGroups(activeId) {
 function nav(activeId, section) {
   const current = (key) => (section === key ? ' aria-current="page"' : '');
   return `<header class="site-header">
-  <div class="container header-bar">
-    <a class="brand" href="/">${icon('stethoscope')}<span>${esc(SITE.name)}</span></a>
-    <div class="header-nav">
-      <button class="btn menu-toggle${activeId ? ' is-current' : ''}" type="button" aria-expanded="false" aria-controls="tools-menu">${icon('bars')}<span>Tools</span>${icon('chevron-down', 'menu-chevron')}</button>
-      <a class="header-link" href="/tools/"${current('tools')}>All tools</a>
-      <a class="header-link" href="/docs/"${current('docs')}>API docs</a>
+  <div class="site-container header-inner">
+    <div class="header-bar content-box">
+      <a class="brand" href="/">${icon('stethoscope')}<span>${esc(SITE.name)}</span></a>
+      <div class="header-nav">
+        <button class="btn menu-toggle${activeId ? ' is-current' : ''}" type="button" aria-expanded="false" aria-controls="tools-menu">${icon('bars')}<span>Tools</span>${icon('chevron-down', 'menu-chevron')}</button>
+        <a class="header-link" href="/tools/"${current('tools')}>All tools</a>
+        <a class="header-link" href="/docs/"${current('docs')}>API docs</a>
+      </div>
     </div>
+    <nav id="tools-menu" class="menu-panel content-box" aria-label="Tools"><div class="menu-grid">${menuGroups(activeId)}</div></nav>
   </div>
-  <nav id="tools-menu" class="menu-panel" aria-label="Tools"><div class="container menu-grid">${menuGroups(activeId)}</div></nav>
 </header>`;
 }
 
 function footer() {
   const cats = ACTIVE_CATEGORIES.map((c) => `<li><a href="${hubUrl(c)}">${esc(c.title)}</a></li>`).join('');
-  return `<footer class="site-footer"><div class="container">
+  return `<footer class="site-footer"><div class="site-container"><div class="content-box footer-box">
   <nav aria-label="Footer" class="footer-grid">
     <div><p class="footer-title">Tool categories</p><ul class="footer-links">${cats}<li><a href="/tools/">All ${TOOLS.length} tools</a></li></ul></div>
     <div><p class="footer-title">Pages</p><ul class="footer-links">
@@ -70,7 +72,7 @@ function footer() {
     <p>&copy; ${new Date().getFullYear()} ${esc(SITE.name)}. Released under the <a href="${SITE.repo}/blob/main/LICENSE" rel="noopener">MIT License</a>. Results reflect what public services return when you check.</p>
     <p>Icons: <a href="https://fontawesome.com/license/free" rel="noopener">Font Awesome Free</a> (CC BY 4.0). Typeface: <a href="https://rsms.me/inter/" rel="noopener">Inter</a> (SIL OFL 1.1).</p>
   </div>
-</div></footer>`;
+</div></div></footer>`;
 }
 
 function crumbs(items) {
@@ -192,7 +194,7 @@ const toolCard = (t, attrs) => card({ href: toolUrl(t), iconName: t.icon, title:
 const categoryCard = (c) => card({ href: hubUrl(c), iconName: c.icon, title: c.title, text: c.summary, meta: plural(toolsInCategory(c.id).length, 'tool') });
 const searchAttr = (t, c) => ` data-search="${esc(`${t.title} ${t.summary} ${c.short}`.toLowerCase())}"`;
 /** The tool search used on the home page and /tools/: filters the cards below it (components/tool-filter.js). */
-const searchBox = (extra = '') => `<section class="box search-box" aria-labelledby="tool-filter-label">
+const searchBox = (extra = '') => `<section class="content-box search-box" aria-labelledby="tool-filter-label">
     <label id="tool-filter-label" for="tool-filter" class="section-title">Search ${TOOLS.length} tools</label>
     <input class="input" id="tool-filter" type="search" placeholder="Tool name or topic, for example redirect, dns or jwt" autocomplete="off" spellcheck="false" aria-describedby="tool-filter-status">
     <p class="hint" id="tool-filter-status" role="status" aria-live="polite">Showing all ${TOOLS.length} tools.</p>
@@ -213,13 +215,13 @@ export function renderToolPage(tool, siteUrl) {
   const example = tool.example ? ` data-example="${esc(JSON.stringify(tool.example))}"` : '';
   const clientNote = tool.mode === 'client' ? `<p class="alert alert-info">${icon('circle-info')}<span>This tool runs entirely in your browser. What you paste is not uploaded or sent to any server.</span></p>\n  ` : '';
   const body = `${nav(tool.id)}
-<main id="main" class="container page" tabindex="-1" data-tool="${tool.id}" data-mode="${tool.mode}">
+<main id="main" class="site-container page-layout" tabindex="-1" data-tool="${tool.id}" data-mode="${tool.mode}">
   <header class="page-header">
     ${crumbs(crumbItems)}
     <h1 class="page-title">${icon(tool.icon)}<span>${esc(tool.title)}</span></h1>
     <p class="page-description">${esc(tool.description)}</p>
   </header>
-  <section class="tool-panel box" aria-label="${esc(tool.title)} form">
+  <section class="tool-panel content-box" aria-label="${esc(tool.title)} form">
     ${clientNote}<form id="tool-form" class="tool-form" novalidate${example}>
       ${tool.fields.map((f) => field(f)).join('\n      ')}
       <div class="actions">
@@ -234,16 +236,16 @@ export function renderToolPage(tool, siteUrl) {
   <section id="results" class="results" aria-label="Results" data-state="empty">
     <div class="state state-empty">${icon('circle-info')}<p>Enter a value above and press ${esc(tool.action || 'Check')}. Results appear here.</p></div>
   </section>
-  <div class="tool-docs box-grid">
-    <section class="box prose" aria-labelledby="about-h">
+  <div class="tool-docs content-grid">
+    <section class="content-box prose" aria-labelledby="about-h">
       <h2 id="about-h">About this tool</h2>
       <p>${esc(notes.about)}</p>
 ${apiNote}    </section>
-    <section class="box prose" aria-labelledby="limits-h">
+    <section class="content-box prose" aria-labelledby="limits-h">
       <h2 id="limits-h">Limitations</h2>
       <ul>${notes.limits.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
     </section>
-    <section class="span-full" aria-labelledby="related-h">
+    <section class="content-box span-full" aria-labelledby="related-h">
       <h2 id="related-h" class="section-title">Related tools</h2>
       <ul class="tool-grid">${related}</ul>
       <p class="section-footer"><a href="${hubUrl(category)}">Back to all ${esc(category.title)}</a></p>
@@ -266,18 +268,18 @@ export function renderHub(category, siteUrl) {
   const title = `${category.title}: ${plural(tools.length, 'free checker')} | ${SITE.name}`;
   const itemList = { '@type': 'ItemList', '@id': `${siteUrl}${path}#tools`, numberOfItems: tools.length, itemListElement: tools.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.title, url: `${siteUrl}${toolUrl(t)}` })) };
   const body = `${nav(null)}
-<main id="main" class="container page" tabindex="-1">
+<main id="main" class="site-container page-layout" tabindex="-1">
   <header class="page-header">
     ${crumbs(crumbItems)}
     <h1 class="page-title">${icon(category.icon)}<span>${esc(category.title)}</span></h1>
     <p class="page-description">${esc(category.description)}</p>
   </header>
-  <section aria-labelledby="list-h">
+  <section class="content-box" aria-labelledby="list-h">
     <h2 id="list-h" class="section-title">${plural(tools.length, 'tool')} in this category</h2>
     <ul class="tool-grid">${tools.map((t) => toolCard(t)).join('')}</ul>
   </section>
-  <section class="box prose" aria-labelledby="intro-h"><h2 id="intro-h">About these tools</h2><p>${esc(category.intro)}</p></section>
-  <section aria-labelledby="others-h">
+  <section class="content-box prose" aria-labelledby="intro-h"><h2 id="intro-h">About these tools</h2><p>${esc(category.intro)}</p></section>
+  <section class="content-box" aria-labelledby="others-h">
     <h2 id="others-h" class="section-title">Other tool categories</h2>
     <ul class="tool-grid">${others}</ul>
     <p class="section-footer">Looking for something specific? <a href="/tools/">Search all ${TOOLS.length} tools</a>.</p>
@@ -295,13 +297,13 @@ export function renderToolsIndex(siteUrl) {
   const path = '/tools/';
   const crumbItems = [{ name: 'Home', href: '/' }, { name: 'All tools', href: path }];
   const desc = `Browse and search all ${TOOLS.length} Checker Tools: website, SEO, security, DNS and network, developer and AI crawler checkers that return real results.`;
-  const sections = ACTIVE_CATEGORIES.map((c) => `<section aria-labelledby="idx-${c.id}-h" data-group>
+  const sections = ACTIVE_CATEGORIES.map((c) => `<section class="content-box" aria-labelledby="idx-${c.id}-h" data-group>
     <h2 id="idx-${c.id}-h" class="section-title"><a href="${hubUrl(c)}">${esc(c.title)}</a></h2>
     <ul class="tool-grid">${toolsInCategory(c.id).map((t) => toolCard(t, searchAttr(t, c))).join('')}</ul>
   </section>`).join('\n  ');
   const jump = `\n    <nav aria-label="Jump to a category"><ul class="chip-list">${ACTIVE_CATEGORIES.map((c) => `<li><a class="chip" href="#idx-${c.id}-h">${esc(c.title)} (${toolsInCategory(c.id).length})</a></li>`).join('')}</ul></nav>`;
   const body = `${nav(null, 'tools')}
-<main id="main" class="container page" tabindex="-1">
+<main id="main" class="site-container page-layout" tabindex="-1">
   <header class="page-header">
     ${crumbs(crumbItems)}
     <h1 class="page-title">${icon('list-check')}<span>All tools</span></h1>
@@ -319,18 +321,18 @@ ${footer()}`;
 }
 
 export function renderHome(siteUrl) {
-  const sections = ACTIVE_CATEGORIES.map((c) => `<section aria-labelledby="${c.id}-h" id="${c.id}" data-group>
+  const sections = ACTIVE_CATEGORIES.map((c) => `<section class="content-box" aria-labelledby="${c.id}-h" id="${c.id}" data-group>
     <h2 id="${c.id}-h" class="section-title"><a href="${hubUrl(c)}">${esc(c.title)}</a></h2>
     <p class="section-intro">${esc(c.summary)}</p>
     <ul class="tool-grid">${toolsInCategory(c.id).map((t) => toolCard(t, searchAttr(t, c))).join('')}</ul>
   </section>`).join('\n  ');
-  const categories = `<section aria-labelledby="categories-h">
+  const categories = `<section class="content-box" aria-labelledby="categories-h">
     <h2 id="categories-h" class="section-title">Browse by category</h2>
     <ul class="tool-grid">${ACTIVE_CATEGORIES.map(categoryCard).join('')}</ul>
   </section>`;
   const desc = `${SITE.description} Every result comes from a live query.`;
   const body = `${nav(null)}
-<main id="main" class="container page" tabindex="-1">
+<main id="main" class="site-container page-layout" tabindex="-1">
   <header class="page-header">
     <h1 class="page-title">Website, DNS, security and SEO checker tools</h1>
     <p class="page-description">${esc(SITE.description)} ${TOOLS.length} tools, and every result comes from a live query to a public DNS resolver, RDAP registry, named data provider or the target server. Nothing is simulated, and when a service is unavailable you see the actual failure. <a href="/tools/">Search all tools</a>.</p>
@@ -338,7 +340,7 @@ export function renderHome(siteUrl) {
   ${searchBox()}
   ${categories}
   ${sections}
-  <section class="box prose" aria-labelledby="how-h">
+  <section class="content-box prose" aria-labelledby="how-h">
     <h2 id="how-h">How results are produced</h2>
     <ul>
       <li>DNS tools query public resolvers over DNS-over-HTTPS and name the resolver in every result.</li>
@@ -364,7 +366,7 @@ const codeExample = (text, label) => `<div class="code-example"><pre class="code
 function endpointDoc(a) {
   const tool = toolById(a.tool);
   const params = table(['Parameter', 'Required', 'Description', 'Values'], a.params.map((p) => [`<code>${esc(p.name)}</code>`, p.required ? 'Yes' : 'No', esc(p.description), p.enum ? `${p.enum.map((v) => `<code>${esc(v)}</code>`).join(', ')}${p.default ? `<br>Default: <code>${esc(p.default)}</code>` : ''}` : (p.example ? `Example: <code>${esc(p.example)}</code>` : '')]));
-  return `<section class="box doc-entry" aria-labelledby="${a.id}-h" id="${a.id}">
+  return `<section class="content-box doc-entry" aria-labelledby="${a.id}-h" id="${a.id}">
     <h3 id="${a.id}-h"><code>GET ${esc(a.path)}</code></h3>
     <p>${esc(a.summary)}. ${esc(a.description)} Used by the <a href="${toolUrl(tool)}">${esc(tool.title)}</a>.</p>
     ${params}
@@ -382,17 +384,17 @@ export function renderDocs(siteUrl) {
   const providers = table(['Value', 'Resolver', 'Endpoint'], Object.entries(DOH_PROVIDERS).map(([k, p]) => [`<code>${k}</code>`, esc(p.label), `<code>${esc(p.url)}</code>`]));
   const toc = [['overview-h', 'Overview'], ['endpoints-h', 'Endpoints'], ['checks', 'Checker endpoints'], ['errors-h', 'Error codes'], ['types-h', 'DNS record types'], ['limits-h', 'Data sources and limits']];
   const body = `${nav(null, 'docs')}
-<main id="main" class="container page" tabindex="-1">
+<main id="main" class="site-container page-layout" tabindex="-1">
   <header class="page-header">
   ${crumbs(crumbItems)}
   <h1 class="page-title">${icon('book')}<span>API documentation</span></h1>
   <p class="page-description">The tools on this site are backed by a small, read-only JSON API. It exists to serve this website and is provided without any uptime guarantee. Machine-readable descriptions: <a href="/openapi.json">OpenAPI 3.1 (JSON)</a> and <a href="/llms.txt">llms.txt</a>.</p>
   </header>
-  <nav class="box doc-nav" aria-labelledby="toc-h">
+  <nav class="content-box doc-nav" aria-labelledby="toc-h">
     <h2 id="toc-h" class="section-title">On this page</h2>
     <ul class="chip-list">${toc.map(([id, label]) => `<li><a class="chip" href="#${id}">${label}</a></li>`).join('')}</ul>
   </nav>
-  <section class="box prose" aria-labelledby="overview-h">
+  <section class="content-box prose" aria-labelledby="overview-h">
     <h2 id="overview-h">Overview</h2>
     <ul>
       <li>All endpoints use <code>GET</code> and return <code>application/json; charset=utf-8</code>.</li>
@@ -403,28 +405,28 @@ export function renderDocs(siteUrl) {
     <h3>Response format</h3>
     <p>Success: <code>{"ok": true, ...}</code> with endpoint-specific fields. Failure: <code>{"ok": false, "error": {"code": "...", "message": "...", "details": {}}}</code> with a matching HTTP status. Upstream failures that still allow partial output (for example one resolver timing out) are reported per item as <code>status: "TIMEOUT"</code> or <code>"ERROR"</code>, never as a fabricated success.</p>
   </section>
-  <section aria-labelledby="endpoints-h">
+  <section class="content-box" aria-labelledby="endpoints-h">
     <h2 id="endpoints-h" class="section-title">Endpoints</h2>
-    <div class="box-grid">
+    <div class="content-grid">
     ${API_LEGACY.map(endpointDoc).join('\n    ')}
     </div>
   </section>
-  <section class="box prose" aria-labelledby="checks-h" id="checks">
+  <section class="content-box prose" aria-labelledby="checks-h" id="checks">
     <h2 id="checks-h">Checker endpoints</h2>
     <p>Every other server-side tool uses one route, <code>GET /api/check/{id}</code>, and returns the shared report format: <code>status</code> (<code>pass</code>, <code>warn</code>, <code>fail</code> or <code>info</code>), <code>headline</code>, <code>findings</code> (severity, evidence, remediation), <code>sections</code>, <code>providers</code>, <code>unavailable</code> and <code>checkedAt</code>. Parameters are listed per tool below and in the <a href="/openapi.json">OpenAPI specification</a>. Developer tools run in the browser and have no endpoint.</p>
     ${table(['Tool', 'Endpoint', 'Parameters', 'Per minute'], API_CHECKS.map((a) => [`<a href="${toolUrl(toolById(a.tool))}">${esc(toolById(a.tool).title)}</a>`, `<code>${esc(a.path)}</code>`, a.params.map((p) => `<code>${esc(p.name)}${p.required ? '*' : ''}</code>`).join(', '), String(a.limit)]))}
     <p>Parameters marked with * are required. Example:</p>
     ${codeExample('/api/check/redirect-checker?url=http://github.com', 'checker endpoint example')}
   </section>
-  <section class="box prose" aria-labelledby="errors-h"><h2 id="errors-h">Error codes</h2>${errors}</section>
-  <section class="box prose" aria-labelledby="types-h">
+  <section class="content-box prose" aria-labelledby="errors-h"><h2 id="errors-h">Error codes</h2>${errors}</section>
+  <section class="content-box prose" aria-labelledby="types-h">
     <h2 id="types-h">Supported DNS record types</h2>
     <p>${DNS_TYPE_LIST.map((t) => `<code>${t}</code>`).join(', ')}. Propagation supports A, AAAA, CNAME, MX, NS and TXT.</p>
     <h3>DNS-over-HTTPS resolvers</h3>
     ${providers}
     <p>Resolvers are recursive and cache answers. Their locations are not verified, so none are reported.</p>
   </section>
-  <section class="box prose" aria-labelledby="limits-h">
+  <section class="content-box prose" aria-labelledby="limits-h">
     <h2 id="limits-h">Data sources and limits</h2>
     <ul>
       <li><strong>RDAP:</strong> the server is found in the <a href="https://data.iana.org/rdap/dns.json" rel="noopener">IANA bootstrap registry</a>, cached for 24 hours per instance. Only HTTPS endpoints are used. TLDs missing from the registry return <code>UNSUPPORTED_TLD</code>.</li>
@@ -448,14 +450,14 @@ export function renderPrivacy(siteUrl) {
   const crumbItems = [{ name: 'Home', href: '/' }, { name: 'Privacy and data handling', href: path }];
   const desc = 'What happens to the domains, URLs and IP addresses you enter in Checker Tools, which third parties receive them, and what this site does not do.';
   const body = `${nav(null)}
-<main id="main" class="container page" tabindex="-1">
+<main id="main" class="site-container page-layout" tabindex="-1">
   <header class="page-header">
   ${crumbs(crumbItems)}
   <h1 class="page-title">${icon('shield-halved')}<span>Privacy and data handling</span></h1>
   <p class="page-description">A plain description of how queries are handled. It is not legal advice, and it describes this software, not the policies of the third parties named below.</p>
   </header>
-  <div class="box-grid">
-  <section class="box prose" aria-labelledby="stores-h">
+  <div class="content-grid">
+  <section class="content-box prose" aria-labelledby="stores-h">
     <h2 id="stores-h">What this site stores</h2>
     <ul>
       <li>There is no database, no user accounts, no cookies set by this site and no advertising scripts. The hosting account has Cloudflare Web Analytics enabled: Cloudflare adds its beacon script to pages, which reports page views and performance timings to Cloudflare without cookies. The Content Security Policy allows only that beacon and this site's own scripts. Nothing you type into a tool is sent to it.</li>
@@ -463,7 +465,7 @@ export function renderPrivacy(siteUrl) {
       <li>After a successful check, the page puts your input in its own address (for example <code>?name=example.com</code>) so you can share or reload the result. That address is visible in your browser history.</li>
     </ul>
   </section>
-  <section class="box prose" aria-labelledby="third-h">
+  <section class="content-box prose" aria-labelledby="third-h">
     <h2 id="third-h">Who receives what you enter</h2>
     <ul>
       <li><strong>DNS tools:</strong> the domain name goes to the DNS-over-HTTPS resolver you select (Cloudflare, Google, AdGuard, NextDNS or DNS.SB). Propagation sends it to all five.</li>
@@ -473,7 +475,7 @@ export function renderPrivacy(siteUrl) {
       <li><strong>Hosting:</strong> the site and API run on Cloudflare Pages, which processes standard request metadata under Cloudflare's own policies.</li>
     </ul>
   </section>
-  <section class="box prose" aria-labelledby="care-h">
+  <section class="content-box prose span-full" aria-labelledby="care-h">
     <h2 id="care-h">Things to be aware of</h2>
     <ul>
       <li>Do not enter secrets in URLs. A URL you check is sent to its server, including any query string.</li>
@@ -494,7 +496,7 @@ ${footer()}`;
 
 export function render404(siteUrl) {
   const body = `${nav(null)}
-<main id="main" class="container page" tabindex="-1"><header class="page-header"><h1 class="page-title">Page not found</h1><p class="page-description">That page does not exist. Choose a tool from the Tools menu or go to the <a href="/">home page</a>.</p></header></main>
+<main id="main" class="site-container page-layout" tabindex="-1"><header class="page-header"><h1 class="page-title">Page not found</h1><p class="page-description">That page does not exist. Choose a tool from the Tools menu or go to the <a href="/">home page</a>.</p></header></main>
 ${footer()}`;
   return layout({
     headHtml: head({ title: `Page not found | ${SITE.name}`, description: 'The requested page does not exist. Use the menu to open one of the DNS, RDAP, HTTP, SSL or IP checker tools.', path: '/404.html', siteUrl, noindex: true }),

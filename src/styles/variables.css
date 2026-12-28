@@ -60,7 +60,9 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
 
-  /* layout: fluid, full width. Gutter 16px (mobile), 24px (tablet), 32px (desktop); box padding 16px then 24px. */
+  /* layout: one centred container, at most 1280px wide (padding included), with a 16px (mobile), 24px (tablet) and
+     32px (desktop) side gutter. Box padding is 16px on phones and 24px from 768px. */
+  --container-max: 80rem;
   --gutter: var(--space-4);
   --box-padding: var(--space-4);
   --measure: 75ch;
