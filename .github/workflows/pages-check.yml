@@ -37,12 +37,14 @@ jobs:
       - name: Smoke test routes, headers and SSRF blocking
         run: |
           set -e
-          curl -fs localhost:8788/ | grep -q "<h1>"
+          curl -fs localhost:8788/ | grep -q "<h1"
           for p in dns-checker whois-rdap-lookup dns-records-checker http-headers-checker http-status-checker ssl-certificate-checker nameserver-checker ip-lookup cname-checker dns-propagation-checker; do
             curl -fs "localhost:8788/$p/" | grep -q "<h1"
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:8788/api/dns?name=bad..name')" = 400
           test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:8788/api/headers?url=http://169.254.169.254/')" = 400
           test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:8788/api/ssl?host=127.0.0.1')" = 400
+          for f in llms.txt openapi.json sitemap.xml robots.txt docs/ privacy/; do curl -fs -o /dev/null "localhost:8788/$f"; done
+          curl -fs localhost:8788/ | grep -q 'id="tools-menu"'
           curl -sI localhost:8788/ | grep -i "content-security-policy"
           curl -s 'localhost:8788/api/dns?name=example.com&type=A' | grep -q '"ok":true'
