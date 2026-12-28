@@ -194,7 +194,7 @@ test('regex tool with an injected runner: report shape', async () => {
 
 test('regex tool: a runner that never answers in time is reported as a timeout', async () => {
   const slow = async () => ({ timedOut: true });
-  const r = await runRegexTool({ pattern: '(a+)+$', flags: '', text: `${'a'.repeat(40)}!` }, { runner: slow, timeoutMs: 1500 });
+  const r = await runRegexTool({ pattern: 'a+b', flags: '', text: 'aaa' }, { runner: slow, timeoutMs: 1500 });
   assert.equal(r.status, 'fail');
   assert.equal(r.headline, 'Stopped: the pattern ran for more than 1.5 seconds.');
   assert.equal(r.findings[0].title, 'Probable catastrophic backtracking');

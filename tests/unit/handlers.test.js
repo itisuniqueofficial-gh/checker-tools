@@ -37,7 +37,7 @@ test('private and self targets are refused by the SSRF guard inside handlers', a
   await assert.rejects(runCheck('cache-checker', { url: 'https://checker.itisuniqueofficial.com/' }, { baseFetch: fakeInternet({ dns: site('checker.itisuniqueofficial.com') }) }), (e) => e.code === 'URL_BLOCKED');
   const net = fakeInternet({ dns: { 'evil.test': { A: ['10.0.0.5'] } } });
   await assert.rejects(runCheck('cache-checker', { url: 'https://evil.test/' }, { baseFetch: net }), (e) => e.code === 'URL_BLOCKED');
-  assert.ok(!net.requests.some((r) => r.url.startsWith('https://evil.test')), 'no request reached the private address');
+  assert.ok(!net.requests.some((r) => new URL(r.url).hostname === 'evil.test'), 'no request reached the private address');
 });
 
 test('broken-link-checker reports 404s, skips non-http links and reports unjudgeable ones separately', async () => {

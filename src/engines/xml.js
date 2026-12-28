@@ -3,6 +3,16 @@
 
 const NAME = /[A-Za-z_:][\w:.-]*/y;
 const PREDEFINED = new Set(['amp', 'lt', 'gt', 'quot', 'apos']);
+const PREDEFINED_CHARS = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+/** Decode the five predefined entities and numeric references in ONE pass, so "&amp;lt;" stays "&lt;" (never double-unescaped). */
+export function decodeXmlText(s) {
+  return s.replace(/&(?:#x([0-9a-fA-F]+)|#(\d+)|(amp|lt|gt|quot|apos));/g, (m, hex, dec, name) => {
+    if (name) return PREDEFINED_CHARS[name];
+    const code = hex ? parseInt(hex, 16) : Number(dec);
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : m;
+  });
+}
 
 export function parseXml(src, { maxDepth = 256 } = {}) {
   let i = 0;
@@ -32,7 +42,7 @@ export function parseXml(src, { maxDepth = 256 } = {}) {
       const bad = /&(?!(#x[0-9a-fA-F]+|#\d+|[A-Za-z][\w.-]*);)/.exec(text);
       if (bad) return fail('A "&" must be written as &amp; (or be part of a valid entity).', i + bad.index);
       for (const e of text.matchAll(/&([A-Za-z][\w.-]*);/g)) if (!PREDEFINED.has(e[1])) return fail(`Undefined entity &${e[1]}; (only amp, lt, gt, quot, apos are predefined).`, i + e.index);
-      top.text += text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+      top.text += decodeXmlText(text);
       i = next === -1 ? n : next;
       continue;
     }
@@ -87,7 +97,7 @@ export function parseXml(src, { maxDepth = 256 } = {}) {
       const value = src.slice(i + 1, end);
       if (value.includes('<')) return fail(`Attribute "${am[0]}" value contains "<".`, i);
       if (am[0] in attrs) return fail(`Attribute "${am[0]}" is repeated.`, i);
-      attrs[am[0]] = value.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+      attrs[am[0]] = decodeXmlText(value);
       i = end + 1;
     }
     if (i >= n) return fail(`Tag <${nm[0]}> is not closed.`, start);

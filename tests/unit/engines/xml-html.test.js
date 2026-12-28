@@ -11,6 +11,12 @@ test('well-formed XML is parsed into a tree', () => {
   assert.ok(r.root.text.includes('<raw>'));
 });
 
+test('XML entities decode in one pass (no double unescaping) and numeric references work', () => {
+  const r = parseXml('<a t="&amp;lt;b&#x26;">&amp;amp; &#65;&#x42; &amp;quot;</a>');
+  assert.equal(r.root.attrs.t, '&lt;b&');
+  assert.equal(r.root.text, '&amp; AB &quot;');
+});
+
 test('XML errors carry line and column', () => {
   const r = parseXml('<a>\n  <b>\n</a>');
   assert.equal(r.ok, false);
