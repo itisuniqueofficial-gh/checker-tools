@@ -14,7 +14,7 @@ const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 if (!pkg.scripts?.build) fail('package.json needs a build script');
 
 // 2. Build output exists and is complete
-for (const f of ['index.html', '404.html', 'docs/index.html', 'privacy/index.html', 'sitemap.xml', 'robots.txt', 'llms.txt', 'openapi.json', '_headers', '_routes.json', 'favicon.svg', 'og-image.png', 'assets/css/site.css']) {
+for (const f of ['index.html', '404.html', 'docs/index.html', 'privacy/index.html', 'sitemap.xml', 'robots.txt', 'llms.txt', 'openapi.json', '_headers', '_routes.json', 'favicon.svg', 'og-image.png']) {
   if (!existsSync(join('public', f))) fail(`public/${f} missing (run npm run build)`);
 }
 const routes = JSON.parse(readFileSync('public/_routes.json', 'utf8'));
@@ -71,7 +71,12 @@ for (const f of htmlFiles) {
   }
 }
 // 5. Module graph: every relative import in the copied client code exists
-for (const f of walk('public/assets/js')) {
+const assetDirs = readdirSync('public/assets');
+if (assetDirs.length !== 1) fail('public/assets must contain exactly one hashed build directory');
+const assetRoot = join('public/assets', assetDirs[0]);
+if (!existsSync(join(assetRoot, 'css/site.css'))) fail('hashed css/site.css missing');
+if (!/immutable/.test(headers.split('/assets/*')[1]?.split('\n/')[0] || '')) fail('_headers: /assets/* must be immutable');
+for (const f of walk(join(assetRoot, 'js'))) {
   const src = readFileSync(f, 'utf8');
   for (const m of src.matchAll(/(?:from|import)\s+['"](\.[^'"]+)['"]/g)) {
     if (!existsSync(join(f, '..', m[1]))) fail(`${f}: unresolved import ${m[1]}`);

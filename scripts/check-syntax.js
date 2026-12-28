@@ -10,7 +10,7 @@ const files = [];
     if (SKIP.has(name)) continue;
     const p = join(dir, name);
     if (statSync(p).isDirectory()) {
-      if (p === join('public', 'assets', 'js')) continue; // generated copy of src/
+      if (p === join('public', 'assets')) continue; // generated copy of src/
       walk(p);
     } else if (/\.(js|mjs)$/.test(name)) files.push(p);
   }

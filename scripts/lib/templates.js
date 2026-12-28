@@ -8,6 +8,9 @@ import { buildSprite, icon } from './icons.js';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export const toolUrl = (t) => `/${t.path}/`;
+
+/** Base URL of this build's content-hashed assets; build.js sets it before rendering. */
+export const assets = { base: '/assets' };
 export const BOOT_SCRIPT = "document.documentElement.classList.add('js')";
 export const BOOT_HASH = `sha256-${createHash('sha256').update(BOOT_SCRIPT).digest('base64')}`;
 const OG_IMAGE = { path: '/og-image.png', width: 1200, height: 630, alt: 'Checker Tools: DNS, RDAP, HTTP, SSL and IP checkers' };
@@ -88,8 +91,8 @@ function head({ title, description, path, siteUrl, jsonLd, noindex = false, modu
 <meta name="twitter:image" content="${esc(img)}">
 <meta name="twitter:image:alt" content="${esc(OG_IMAGE.alt)}">
 <script>${BOOT_SCRIPT}</script>
-<link rel="stylesheet" href="/assets/css/site.css">
-${modules.map((m) => `<link rel="modulepreload" href="/assets/js/${m}">`).join('\n')}
+<link rel="stylesheet" href="${assets.base}/css/site.css">
+${modules.map((m) => `<link rel="modulepreload" href="${assets.base}/js/${m}">`).join('\n')}
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}`;
 }
 
@@ -109,7 +112,7 @@ ${scripts}
 </html>
 `;
 
-const navScript = '<script type="module" src="/assets/js/components/navigation.js"></script>';
+const navScript = () => `<script type="module" src="${assets.base}/js/components/navigation.js"></script>`;
 
 /** Table with data-label attributes so it can stack into labelled rows on small screens. */
 function table(headers, rows, { mono = [] } = {}) {
@@ -190,7 +193,7 @@ ${footer()}`;
   return layout({
     headHtml: head({ title, description: tool.description, path, siteUrl, modules: SHARED_MODULES.concat(`tools/${tool.id}/index.js`), jsonLd: jsonLdGraph({ siteUrl, path, name: title, description: tool.description, crumbItems, extra: [app] }) }),
     body,
-    scripts: `<script type="module" src="/assets/js/tools/${tool.id}/index.js"></script>`,
+    scripts: `<script type="module" src="${assets.base}/js/tools/${tool.id}/index.js"></script>`,
   });
 }
 
@@ -221,7 +224,7 @@ ${footer()}`;
   return layout({
     headHtml: head({ title: `${SITE.name}: DNS, RDAP, HTTP, SSL and IP checkers`, description: desc, path: '/', siteUrl, modules: ['components/navigation.js'], jsonLd: jsonLdGraph({ siteUrl, path: '/', name: SITE.name, description: desc }) }),
     body,
-    scripts: navScript,
+    scripts: navScript(),
   });
 }
 
@@ -285,7 +288,7 @@ ${footer()}`;
   return layout({
     headHtml: head({ title: `API documentation | ${SITE.name}`, description: desc, path, siteUrl, modules: ['components/navigation.js'], jsonLd: jsonLdGraph({ siteUrl, path, name: `API documentation | ${SITE.name}`, description: desc, crumbItems }) }),
     body,
-    scripts: navScript,
+    scripts: navScript(),
   });
 }
 
@@ -330,7 +333,7 @@ ${footer()}`;
   return layout({
     headHtml: head({ title: `Privacy and data handling | ${SITE.name}`, description: desc, path, siteUrl, modules: ['components/navigation.js'], jsonLd: jsonLdGraph({ siteUrl, path, name: `Privacy and data handling | ${SITE.name}`, description: desc, crumbItems }) }),
     body,
-    scripts: navScript,
+    scripts: navScript(),
   });
 }
 
@@ -341,7 +344,7 @@ ${footer()}`;
   return layout({
     headHtml: head({ title: `Page not found | ${SITE.name}`, description: 'The requested page does not exist. Use the menu to open one of the DNS, RDAP, HTTP, SSL or IP checker tools.', path: '/404.html', siteUrl, noindex: true }),
     body,
-    scripts: navScript,
+    scripts: navScript(),
   });
 }
 
@@ -442,7 +445,7 @@ export function renderHeaders() {
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
 /assets/*
-  Cache-Control: public, max-age=600, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 /
   Cache-Control: public, max-age=300, must-revalidate
 /*/

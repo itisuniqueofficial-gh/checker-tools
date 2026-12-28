@@ -25,7 +25,7 @@
     "audit": "npm audit --audit-level=high",
     "verify": "npm run check:syntax && npm run lint && npm run test:unit && npm run test:security && npm run build && npm run check:pages && npm run check:html && npm run check:css && npm run check:seo",
     "check:html": "html-validate \"public/**/*.html\"",
-    "check:css": "stylelint \"public/assets/css/*.css\"",
+    "check:css": "stylelint \"src/styles/*.css\"",
     "check:seo": "node scripts/check-seo.js",
     "test:e2e": "playwright test"
   },

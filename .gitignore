@@ -10,8 +10,7 @@ public/index.html
 public/sitemap.xml
 public/_headers
 public/*/index.html
-public/assets/js/
-public/assets/vendor/
+public/assets/
 public/404.html
 public/robots.txt
 public/llms.txt
