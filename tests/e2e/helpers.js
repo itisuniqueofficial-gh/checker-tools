@@ -50,12 +50,20 @@ export const TOOL_CASES = [
   { path: '/dns-propagation-checker/', fill: { name: 'example.com' }, expect: /answers for example\.com/ },
 ];
 
+// Against a live Cloudflare-served site (PW_BASE_URL) Cloudflare injects scripts of its own: Web Analytics beacons and an inline
+// bot-detection script whose body changes on every request (so no CSP hash can allow it). Those messages are not the site's.
+// Local and CI runs use wrangler, which injects nothing, and stay fully strict.
+const REMOTE = Boolean(process.env.PW_BASE_URL);
+const CLOUDFLARE_INJECTED = [/cloudflareinsights\.com/, /Executing inline script violates the following Content Security Policy/, /^Failed to load resource: net::ERR_CONNECTION_REFUSED$/];
+const ignorable = (text) => REMOTE && CLOUDFLARE_INJECTED.some((re) => re.test(text));
+
 export function watchConsole(page) {
   const errors = [];
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  page.on('requestfailed', (r) => { if (!r.failure()?.errorText.includes('ABORTED')) errors.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`); });
-  page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/api/')) errors.push(`http ${r.status()}: ${r.url()}`); });
+  const add = (text) => { if (!ignorable(text)) errors.push(text); };
+  page.on('console', (m) => { if (m.type() === 'error') add(`console: ${m.text()}`); });
+  page.on('pageerror', (e) => add(`pageerror: ${e.message}`));
+  page.on('requestfailed', (r) => { if (!r.failure()?.errorText.includes('ABORTED')) add(`requestfailed: ${r.url()} ${r.failure()?.errorText}`); });
+  page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/api/')) add(`http ${r.status()}: ${r.url()}`); });
   return errors;
 }
 
