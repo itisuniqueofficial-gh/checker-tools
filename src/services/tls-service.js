@@ -18,7 +18,7 @@ import { resolveAddresses } from './dns-service.js';
 export const TLS_PORTS = [443, 8443, 465, 993, 995, 636, 853];
 const HTTPS_PORTS = [443, 8443];
 
-const SUITES = {
+export const SUITES = {
   0xc02b: 'TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256', 0xc02c: 'TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384',
   0xc02f: 'TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256', 0xc030: 'TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384',
   0xcca9: 'TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256', 0xcca8: 'TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256',
@@ -28,11 +28,11 @@ const SUITES = {
   0x009c: 'TLS_RSA_WITH_AES_128_GCM_SHA256', 0x009d: 'TLS_RSA_WITH_AES_256_GCM_SHA384',
   0x002f: 'TLS_RSA_WITH_AES_128_CBC_SHA', 0x0035: 'TLS_RSA_WITH_AES_256_CBC_SHA',
 };
-const ALERTS = { 40: 'handshake_failure', 46: 'certificate_unknown', 47: 'illegal_parameter', 70: 'protocol_version', 71: 'insufficient_security', 80: 'internal_error', 112: 'unrecognized_name' };
+export const ALERTS = { 40: 'handshake_failure', 46: 'certificate_unknown', 47: 'illegal_parameter', 70: 'protocol_version', 71: 'insufficient_security', 80: 'internal_error', 112: 'unrecognized_name' };
 
-const u16 = (n) => [(n >> 8) & 255, n & 255];
-const u24 = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-const ext = (type, data) => [...u16(type), ...u16(data.length), ...data];
+export const u16 = (n) => [(n >> 8) & 255, n & 255];
+export const u24 = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+export const ext = (type, data) => [...u16(type), ...u16(data.length), ...data];
 
 export function buildClientHello(host) {
   const suites = Object.keys(SUITES).map(Number);
@@ -53,7 +53,7 @@ export function buildClientHello(host) {
 }
 
 /** Buffered reader over a ReadableStream of Uint8Array. */
-class ByteReader {
+export class ByteReader {
   constructor(stream) {
     this.reader = stream.getReader();
     this.buf = new Uint8Array(0);
@@ -143,20 +143,26 @@ function statusOf(leaf, hostnameMatch, now, trust) {
   return { code: 'VALID', text: `The certificate is within its validity period and covers this hostname.${suffix}` };
 }
 
+/** Throws unless every address of `host` is public. Returns the IP classification when `host` is an IP literal (else null). */
+export async function assertPublicTarget(host, resolver = resolveAddresses) {
+  const literal = classifyIp(host);
+  if (literal) {
+    if (!literal.public) throw new AppError('URL_BLOCKED', `Blocked: ${host} is a non-public address (${literal.category}).`, 400);
+    return literal;
+  }
+  const res = await resolver(host);
+  if (!res.addresses.length) throw new AppError('HOST_NOT_FOUND', `${host} does not resolve to any address.`, 400);
+  const bad = res.addresses.find((a) => !classifyIp(a)?.public);
+  if (bad) throw new AppError('URL_BLOCKED', `Blocked: ${host} resolves to a non-public address.`, 400);
+  return null;
+}
+
 /**
  * @param {{host:string, port?:number, connect:Function, fetchFn?:Function, resolver?:Function, now?:Date, timeoutMs?:number}} p
  */
 export async function inspectCertificate({ host, port = 443, connect, fetchFn = fetch, resolver = resolveAddresses, now = new Date(), timeoutMs = LIMITS.tlsTimeoutMs }) {
   if (!TLS_PORTS.includes(port)) throw new AppError('INVALID_INPUT', `Port ${port} is not allowed. Allowed ports: ${TLS_PORTS.join(', ')}.`, 400);
-  const literal = classifyIp(host);
-  if (literal) {
-    if (!literal.public) throw new AppError('URL_BLOCKED', `Blocked: ${host} is a non-public address (${literal.category}).`, 400);
-  } else {
-    const res = await resolver(host);
-    if (!res.addresses.length) throw new AppError('HOST_NOT_FOUND', `${host} does not resolve to any address.`, 400);
-    const bad = res.addresses.find((a) => !classifyIp(a)?.public);
-    if (bad) throw new AppError('URL_BLOCKED', `Blocked: ${host} resolves to a non-public address.`, 400);
-  }
+  const literal = await assertPublicTarget(host, resolver);
 
   const started = Date.now();
   let socket;

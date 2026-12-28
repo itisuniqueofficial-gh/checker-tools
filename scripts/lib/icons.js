@@ -2,12 +2,12 @@
 // This replaces the icon font and its CSS: fewer bytes, no font swap, no layout shift.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TOOLS } from '../../src/core/tools.js';
+import { TOOLS, CATEGORIES } from '../../src/core/tools.js';
 
 const FA = join(import.meta.dirname, '../../node_modules/@fortawesome/fontawesome-free');
-const EXTRA = ['stethoscope', 'bars', 'magnifying-glass', 'xmark', 'eraser', 'copy', 'code', 'triangle-exclamation', 'circle-info', 'circle-check', 'book', 'shield-halved', 'arrow-up-right-from-square', 'chevron-down'];
+const EXTRA = ['stethoscope', 'bars', 'magnifying-glass', 'xmark', 'eraser', 'copy', 'code', 'triangle-exclamation', 'circle-info', 'circle-check', 'book', 'shield-halved', 'arrow-up-right-from-square', 'chevron-down', 'arrow-right', 'list-check', 'wand-magic-sparkles', 'circle-check', 'triangle-exclamation', 'circle-xmark', 'download'];
 export const iconName = (n) => n.replace(/^fa-/, '');
-export const ICON_NAMES = [...new Set([...TOOLS.map((t) => iconName(t.icon)), ...EXTRA])].sort();
+export const ICON_NAMES = [...new Set([...TOOLS.map((t) => iconName(t.icon)), ...CATEGORIES.map((c) => iconName(c.icon)), ...EXTRA])].sort();
 
 export function buildSprite() {
   const version = JSON.parse(readFileSync(join(FA, 'package.json'), 'utf8')).version;

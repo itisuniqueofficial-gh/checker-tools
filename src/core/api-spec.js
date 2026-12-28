@@ -1,12 +1,13 @@
 // Single source for API behaviour (limits, cache) and documentation. Functions read
 // the limits from here; docs, openapi.json and llms.txt are generated from it.
 import { DNS_TYPE_LIST, DOH_PROVIDERS, PROPAGATION_TYPES } from './constants.js';
+import { TOOLS } from '../catalog/index.js';
 
 const providers = Object.keys(DOH_PROVIDERS);
 const name = { name: 'name', required: true, description: 'Domain or hostname (IDN is converted to punycode).', example: 'example.com' };
 const provider = { name: 'provider', required: false, description: 'DNS-over-HTTPS resolver.', enum: providers, default: 'cloudflare' };
 
-export const API = [
+export const API_LEGACY = [
   { id: 'dns', path: '/api/dns', tool: 'dns', limit: 60, cacheSeconds: 15, summary: 'DNS records over DNS-over-HTTPS',
     description: 'Queries one or more record types at the chosen public resolver. An IP address is accepted only with type PTR.',
     params: [name, { name: 'type', required: false, description: 'Comma-separated record types, or ALL.', enum: DNS_TYPE_LIST, default: 'A' }, provider],
@@ -41,13 +42,43 @@ export const API = [
     example: '/api/propagation?name=example.com&type=A' },
 ];
 
+/** One entry per generic server tool, derived from the tool catalog so docs, OpenAPI and llms.txt cannot drift from the code. */
+export const API_CHECKS = TOOLS.filter((t) => t.mode === 'server').map((t) => ({
+  id: t.id,
+  path: `/api/check/${t.id}`,
+  tool: t.id,
+  limit: t.limit,
+  cacheSeconds: t.cacheSeconds,
+  summary: t.summary,
+  description: t.description,
+  params: t.fields.map((f) => ({
+    name: f.name,
+    required: Boolean(f.required),
+    description: [f.label, f.hint].filter(Boolean).join('. '),
+    ...(f.type === 'select' ? { enum: f.options.map((o) => String(typeof o === 'object' ? o.value : o)) } : {}),
+    ...(f.default !== undefined ? { default: String(f.default) } : {}),
+    ...(t.example?.[f.name] !== undefined ? { example: String(t.example[f.name]) } : {}),
+  })),
+  example: `/api/check/${t.id}?${new URLSearchParams(t.example || {}).toString()}`,
+}));
+
+export const API = [...API_LEGACY, ...API_CHECKS];
 export const apiById = (id) => API.find((a) => a.id === id);
 export const endpointOptions = (id) => {
   const a = apiById(id);
   return { name: a.id, limit: a.limit, cacheSeconds: a.cacheSeconds };
 };
 
-export const ERROR_CODES = {
+export const ERROR_CODES_EXTRA = {
+  UNKNOWN_TOOL: [404, 'No checker with that id exists.'],
+  PROVIDER_NOT_CONFIGURED: [503, 'The tool needs a third-party API key that the site owner has not configured. No data is fabricated.'],
+  PROVIDER_RATE_LIMITED: [429, 'A third-party data provider is rate limiting requests.'],
+  PROVIDER_ERROR: [502, 'A third-party data provider returned an error.'],
+  SUBREQUEST_BUDGET: [429, 'The check needed more upstream requests than one call may use; the result is partial.'],
+  TARGET_TOO_LARGE: [502, 'The target response exceeded the size limit and was only partly analysed.'],
+};
+
+export const ERROR_CODES_BASE = {
   INVALID_INPUT: [400, 'A parameter is missing or invalid.'],
   INVALID_TYPE: [400, 'Unsupported or too many record types.'],
   INVALID_PROVIDER: [400, 'Unknown resolver.'],
@@ -63,3 +94,5 @@ export const ERROR_CODES = {
   TLS_TIMEOUT: [504, 'The TLS handshake timed out.'],
   INTERNAL: [500, 'Unexpected server error.'],
 };
+
+export const ERROR_CODES = { ...ERROR_CODES_BASE, ...ERROR_CODES_EXTRA };

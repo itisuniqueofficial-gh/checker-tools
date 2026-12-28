@@ -6,16 +6,17 @@ import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TOOLS } from '../src/core/tools.js';
-import { API } from '../src/core/api-spec.js';
+import { ACTIVE_CATEGORIES } from './lib/templates.js';
 import { SITE } from '../src/core/constants.js';
-import { assets, render404, renderDocs, renderHeaders, renderHome, renderLlms, renderOpenApi, renderPrivacy, renderRobots, renderSitemap, renderToolPage, toolUrl } from './lib/templates.js';
+import { hubUrl } from '../src/core/tools.js';
+import { assets, renderHub, renderToolsIndex, render404, renderDocs, renderHeaders, renderHome, renderLlms, renderOpenApi, renderPrivacy, renderRobots, renderSitemap, renderToolPage, toolUrl } from './lib/templates.js';
 import { canUseGitDates, lastModified } from './lib/git-dates.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pub = join(root, 'public');
 const siteUrl = (process.env.SITE_URL || SITE.url).replace(/\/$/, '');
 
-const GENERATED = ['assets', 'sitemap.xml', 'robots.txt', 'llms.txt', 'openapi.json', 'index.html', '_headers', '404.html', 'docs', 'privacy', ...TOOLS.map((t) => t.path)];
+const GENERATED = ['assets', 'sitemap.xml', 'robots.txt', 'llms.txt', 'openapi.json', 'index.html', '_headers', '404.html', 'docs', 'privacy', 'tools', ...ACTIVE_CATEGORIES.map((c) => c.path), ...TOOLS.map((t) => t.path)];
 for (const p of GENERATED) rmSync(join(pub, p), { recursive: true, force: true });
 
 // Content-hashed asset directory: every change gets new URLs, so a stale edge or browser cache can never
@@ -28,7 +29,10 @@ for (const f of listFiles(join(root, 'src'))) hash.update(f.slice(root.length)).
 hash.update(readFileSync(join(FONT, 'files', FONT_FILE)));
 const assetHash = hash.digest('hex').slice(0, 10);
 assets.base = `/assets/${assetHash}`;
-cpSync(join(root, 'src'), join(pub, assets.base, 'js'), { recursive: true, filter: (s) => !s.includes('/src/styles') });
+// Server-only code (Workers handlers, services, provider adapters, the catalog) is never shipped to browsers.
+const SERVER_ONLY_DIRS = ['styles', 'server', 'services', 'providers', 'catalog'].map((d) => join(root, 'src', d));
+const SERVER_ONLY_FILES = ['api-spec.js', 'tools.js', 'response.js', 'security-headers.js', 'http-util.js', 'x509.js', 'cache.js'].map((f) => join(root, 'src/core', f));
+cpSync(join(root, 'src'), join(pub, assets.base, 'js'), { recursive: true, filter: (src) => !SERVER_ONLY_DIRS.some((d) => src === d || src.startsWith(`${d}/`)) && !SERVER_ONLY_FILES.includes(src) });
 
 /** Inline `@import "x.css";` lines recursively, preserving order, so the browser fetches one stylesheet. */
 const bundleCss = (file, seen = new Set()) => {
@@ -50,10 +54,16 @@ const write = (rel, text) => {
   writeFileSync(file, text);
 };
 
+// No placeholder pages: every published tool must have a real implementation.
+const { HANDLERS } = await import('../src/server/index.js');
 for (const tool of TOOLS) {
-  if (!existsSync(join(root, 'src/tools', tool.id, 'index.js'))) throw new Error(`Missing client module for tool "${tool.id}"`);
+  const where = tool.mode === 'legacy' ? join(root, 'src/tools', tool.id, 'index.js') : tool.mode === 'client' ? join(root, 'src/client-tools', `${tool.id}.js`) : null;
+  if (where && !existsSync(where)) throw new Error(`Tool "${tool.id}" has no implementation (${where})`);
+  if (tool.mode === 'server' && typeof HANDLERS[tool.id] !== 'function') throw new Error(`Tool "${tool.id}" has no server handler`);
   write(`${toolUrl(tool).slice(1)}index.html`, renderToolPage(tool, siteUrl));
 }
+for (const c of ACTIVE_CATEGORIES) write(`${c.path}/index.html`, renderHub(c, siteUrl));
+write('tools/index.html', renderToolsIndex(siteUrl));
 write('index.html', renderHome(siteUrl));
 write('docs/index.html', renderDocs(siteUrl));
 write('privacy/index.html', renderPrivacy(siteUrl));
@@ -63,12 +73,12 @@ write('404.html', render404(siteUrl));
 const dates = canUseGitDates();
 const shared = ['scripts/lib/templates.js', 'src/core/tools.js', 'src/styles/main.css'];
 const mod = (files) => (dates ? lastModified(files) : null);
+const toolFiles = (t) => (t.mode === 'legacy' ? [`src/tools/${t.id}`, `functions/api/${t.id}.js`] : [t.mode === 'client' ? `src/client-tools/${t.id}.js` : 'src/server/checks', 'src/catalog']);
 const pages = [
   { path: '/', lastmod: mod([...shared, 'src/core/constants.js']) },
-  ...TOOLS.map((t) => ({
-    path: toolUrl(t),
-    lastmod: mod([...shared, `src/tools/${t.id}`, ...API.filter((a) => a.tool === t.id).map((a) => `functions/api/${a.id}.js`)]),
-  })),
+  { path: '/tools/', lastmod: mod([...shared, 'src/catalog']) },
+  ...ACTIVE_CATEGORIES.map((c) => ({ path: hubUrl(c), lastmod: mod([...shared, 'src/catalog']) })),
+  ...TOOLS.map((t) => ({ path: toolUrl(t), lastmod: mod([...shared, ...toolFiles(t)]) })),
   { path: '/docs/', lastmod: mod([...shared, 'src/core/api-spec.js']) },
   { path: '/privacy/', lastmod: mod(shared) },
 ];

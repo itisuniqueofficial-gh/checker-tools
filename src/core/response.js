@@ -37,10 +37,14 @@ export const resetRateLimits = () => buckets.clear();
  * @param {(ctx:{url:URL, params:URLSearchParams, request:Request, env:object, signal:AbortSignal})=>Promise<object>} run
  * @param {{name:string, cacheSeconds?:number, limit?:number}} opts
  */
-export function createEndpoint(run, { name, cacheSeconds = 0, limit = LIMITS.rateLimitPerMinute } = {}) {
+export function createEndpoint(run, optionsOrResolver = {}) {
   return async function onRequest(context) {
     const { request, env = {} } = context;
+    let name = 'api';
     try {
+      const resolved = typeof optionsOrResolver === 'function' ? optionsOrResolver(context) : optionsOrResolver;
+      name = resolved.name;
+      const { cacheSeconds = 0, limit = LIMITS.rateLimitPerMinute } = resolved;
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...API_HEADERS, allow: 'GET, HEAD, OPTIONS' } });
       if (request.method !== 'GET' && request.method !== 'HEAD') throw new AppError('METHOD_NOT_ALLOWED', 'Use GET.', 405);
       const url = new URL(request.url);
@@ -58,7 +62,7 @@ export function createEndpoint(run, { name, cacheSeconds = 0, limit = LIMITS.rat
         const hit = await caches.default.match(cacheKey);
         if (hit) return hit;
       }
-      const data = await run({ url, params: url.searchParams, request, env, signal: request.signal });
+      const data = await run({ url, params: url.searchParams, request, env, signal: request.signal, context });
       const res = jsonResponse({ ok: true, ...data }, { cacheSeconds });
       if (cacheKey && context.waitUntil) context.waitUntil(caches.default.put(cacheKey, res.clone()));
       return res;

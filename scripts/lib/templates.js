@@ -1,7 +1,7 @@
 // Build-time HTML templates. Output is plain static HTML so SEO and no-JS rendering do not depend on scripts.
 import { createHash } from 'node:crypto';
-import { TOOL_NOTES, TOOL_RELATED, CATEGORIES, toolsInCategory, toolById } from '../../src/core/tools.js';
-import { API, ERROR_CODES, apiById } from '../../src/core/api-spec.js';
+import { TOOLS, TOOL_NOTES, TOOL_RELATED, CATEGORIES, toolsInCategory, toolById, featuredInCategory, hubUrl } from '../../src/core/tools.js';
+import { API, API_LEGACY, API_CHECKS, ERROR_CODES, apiById } from '../../src/core/api-spec.js';
 import { SITE, DOH_PROVIDERS, DEFAULT_PROVIDER, DNS_TYPE_LIST, LIMITS } from '../../src/core/constants.js';
 import { buildSprite, icon } from './icons.js';
 import { COMMON_HEADERS, DOCUMENT_HEADERS, RESOURCE_CSP, documentCsp } from '../../src/core/security-headers.js';
@@ -15,16 +15,21 @@ export const assets = { base: '/assets' };
 export const BOOT_SCRIPT = "document.documentElement.classList.add('js')";
 export const BOOT_HASH = `sha256-${createHash('sha256').update(BOOT_SCRIPT).digest('base64')}`;
 const OG_IMAGE = { path: '/og-image.png', width: 1200, height: 630, alt: 'Checker Tools: DNS, RDAP, HTTP, SSL and IP checkers' };
+/** Categories with at least one published tool (empty categories get no menu entry, hub page or sitemap URL). */
+export const ACTIVE_CATEGORIES = CATEGORIES.filter((c) => TOOLS.some((t) => t.category === c.id));
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const SHARED_MODULES = ['tools/shared/tool-page.js', 'core/api-client.js', 'core/error-handler.js', 'core/dom.js', 'components/loading.js', 'components/notifications.js', 'components/navigation.js', 'components/results-table.js'];
 
 /* ---------- shared layout pieces ---------- */
 
 function menuGroups(activeId) {
-  const tools = CATEGORIES.map((c) => {
-    const links = toolsInCategory(c.id).map((t) => `<li><a class="menu-link" href="${toolUrl(t)}"${t.id === activeId ? ' aria-current="page"' : ''}>${icon(t.icon)}<span>${esc(t.short)}</span></a></li>`).join('');
-    return `<div class="menu-group"><p class="menu-group-title" id="menu-${c.id}">${esc(c.title)}</p><ul class="menu-list" aria-labelledby="menu-${c.id}">${links}</ul></div>`;
+  const tools = ACTIVE_CATEGORIES.map((c) => {
+    const all = toolsInCategory(c.id);
+    const links = featuredInCategory(c.id).map((t) => `<li><a class="menu-link" href="${toolUrl(t)}"${t.id === activeId ? ' aria-current="page"' : ''}>${icon(t.icon)}<span>${esc(t.short)}</span></a></li>`).join('');
+    const more = `<li><a class="menu-link menu-link-all" href="${hubUrl(c)}">${icon('arrow-right')}<span>All ${all.length} ${esc(c.short)} tools</span></a></li>`;
+    return `<div class="menu-group"><p class="menu-group-title" id="menu-${c.id}">${esc(c.title)}</p><ul class="menu-list" aria-labelledby="menu-${c.id}">${links}${more}</ul></div>`;
   }).join('');
-  const resources = [['/docs/', 'API documentation', 'book'], ['/privacy/', 'Privacy', 'shield-halved'], ['/llms.txt', 'llms.txt', 'circle-info']]
+  const resources = [['/tools/', 'All tools and search', 'list-check'], ['/docs/', 'API documentation', 'book'], ['/privacy/', 'Privacy', 'shield-halved'], ['/llms.txt', 'llms.txt', 'circle-info']]
     .map(([href, label, ic]) => `<li><a class="menu-link" href="${href}">${icon(ic)}<span>${label}</span></a></li>`).join('');
   return `${tools}<div class="menu-group"><p class="menu-group-title" id="menu-resources">Resources</p><ul class="menu-list" aria-labelledby="menu-resources">${resources}</ul></div>`;
 }
@@ -35,6 +40,7 @@ function nav(activeId) {
     <a class="brand" href="/">${icon('stethoscope')}<span>${esc(SITE.name)}</span></a>
     <div class="header-nav">
       <button class="btn menu-toggle${activeId ? ' is-current' : ''}" type="button" aria-expanded="false" aria-controls="tools-menu">${icon('bars')}<span>Tools</span>${icon('chevron-down', 'menu-chevron')}</button>
+      <a class="header-link" href="/tools/">All tools</a>
       <a class="header-link" href="/docs/">API docs</a>
     </div>
   </div>
@@ -43,9 +49,10 @@ function nav(activeId) {
 }
 
 function footer() {
-  const cols = CATEGORIES.map((c) => `<div><p class="footer-title">${esc(c.title)}</p><ul class="footer-links">${toolsInCategory(c.id).map((t) => `<li><a href="${toolUrl(t)}">${esc(t.title)}</a></li>`).join('')}</ul></div>`).join('');
+  const cats = ACTIVE_CATEGORIES.map((c) => `<li><a href="${hubUrl(c)}">${esc(c.title)}</a></li>`).join('');
   return `<footer class="site-footer"><div class="container">
-  <nav aria-label="Footer" class="footer-grid">${cols}
+  <nav aria-label="Footer" class="footer-grid">
+    <div><p class="footer-title">Tool categories</p><ul class="footer-links">${cats}<li><a href="/tools/">All ${TOOLS.length} tools</a></li></ul></div>
     <div><p class="footer-title">Pages</p><ul class="footer-links">
       <li><a href="/">Home</a></li>
       <li><a href="/privacy/">Privacy and data handling</a></li>
@@ -141,6 +148,8 @@ function table(headers, rows, { mono = [] } = {}) {
 
 /* ---------- forms ---------- */
 
+const optionOf = (o) => (typeof o === 'object' ? o : { value: String(o), label: String(o) });
+
 function field(f) {
   const id = `f-${f.name}`;
   const hint = f.hint ? `<p class="hint" id="${id}-hint">${esc(f.hint)}</p>` : '';
@@ -149,53 +158,69 @@ function field(f) {
     const boxes = f.options.map((o) => `<label class="check"><input type="checkbox" name="${f.name}" value="${o}"${f.defaults?.includes(o) ? ' checked' : ''}><span>${o}</span></label>`).join('');
     return `<fieldset class="field field-full"><legend>${esc(f.label)}</legend><div class="checks">${boxes}</div><div class="field-tools"><button type="button" class="link-button" data-check-all="${f.name}">Select all</button><button type="button" class="link-button" data-check-none="${f.name}">Select none</button></div></fieldset>`;
   }
+  if (f.type === 'checkbox') {
+    return `<div class="field field-full"><label class="check check-single"><input type="checkbox" name="${f.name}" id="${id}"${f.required ? ' required' : ''}${f.default ? ' checked' : ''}${described}><span>${esc(f.label)}</span></label>${hint}</div>`;
+  }
   if (f.type === 'provider') {
     const opts = Object.entries(DOH_PROVIDERS).map(([k, p]) => `<option value="${k}"${k === DEFAULT_PROVIDER ? ' selected' : ''}>${esc(p.label)}</option>`).join('');
     return `<div class="field"><label for="${id}">${esc(f.label)}</label><select class="select" id="${id}" name="${f.name}">${opts}</select></div>`;
   }
   if (f.type === 'select') {
-    const opts = f.options.map((o) => `<option value="${o}"${f.defaults?.includes(o) ? ' selected' : ''}>${o}</option>`).join('');
-    return `<div class="field"><label for="${id}">${esc(f.label)}</label><select class="select" id="${id}" name="${f.name}">${opts}</select></div>`;
+    const selected = f.default ?? f.defaults?.[0];
+    const opts = f.options.map(optionOf).map((o) => `<option value="${esc(o.value)}"${o.value === selected ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
+    return `<div class="field"><label for="${id}">${esc(f.label)}</label><select class="select" id="${id}" name="${f.name}"${described}>${opts}</select>${hint}</div>`;
+  }
+  if (f.type === 'textarea') {
+    return `<div class="field field-full"><label for="${id}">${esc(f.label)}</label><textarea class="input textarea" id="${id}" name="${f.name}" rows="${f.rows || 8}" placeholder="${esc(f.placeholder || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"${f.required ? ' required' : ''}${described}></textarea>${hint}</div>`;
   }
   const inputType = f.type === 'url' ? 'url' : f.type === 'number' ? 'number' : 'text';
-  const extra = f.type === 'number' ? ' min="1" max="65535" inputmode="numeric"' : f.type === 'url' ? ' inputmode="url"' : ' inputmode="text"';
-  const value = f.defaults?.[0] ? ` value="${esc(f.defaults[0])}"` : '';
-  return `<div class="field${f.type === 'number' ? '' : ' field-grow'}"><label for="${id}">${esc(f.label)}</label><input class="input" id="${id}" name="${f.name}" type="${inputType}"${extra}${value} placeholder="${esc(f.placeholder || '')}" autocomplete="off"${inputType === 'text' ? ' autocapitalize="off"' : ''} spellcheck="false"${f.required ? ' required' : ''}${described}>${hint}</div>`;
+  const extra = f.type === 'number' ? ` min="${f.min ?? 1}" max="${f.max ?? 65535}" inputmode="numeric"` : f.type === 'url' ? ' inputmode="url"' : ' inputmode="text"';
+  const initial = f.default ?? f.defaults?.[0];
+  const value = initial !== undefined && initial !== '' ? ` value="${esc(initial)}"` : '';
+  const kind = f.kind ? ` data-kind="${f.kind}"` : '';
+  return `<div class="field${f.type === 'number' ? '' : ' field-grow'}"><label for="${id}">${esc(f.label)}</label><input class="input" id="${id}" name="${f.name}" type="${inputType}"${extra}${kind}${value} placeholder="${esc(f.placeholder || '')}" autocomplete="off"${inputType === 'text' ? ' autocapitalize="off"' : ''} spellcheck="false"${f.required ? ' required' : ''}${described}>${hint}</div>`;
 }
 
 /* ---------- pages ---------- */
+
+const GENERIC_MODULES = ['tools/generic.js', 'components/report-view.js', 'core/report.js', 'core/field-validation.js', 'core/validators.js', 'core/api-client.js', 'core/error-handler.js', 'core/dom.js', 'components/loading.js', 'components/notifications.js', 'components/navigation.js', 'components/alert.js'];
+
+const toolCard = (t) => `<li class="tool-card"><a href="${toolUrl(t)}">${icon(t.icon)}<h3>${esc(t.title)}</h3><p>${esc(t.summary)}</p></a></li>`;
 
 export function renderToolPage(tool, siteUrl) {
   const notes = TOOL_NOTES[tool.id];
   const category = CATEGORIES.find((c) => c.id === tool.category);
   const path = toolUrl(tool);
-  const crumbItems = [{ name: 'Home', href: '/' }, { name: category.title, href: `/#${category.id}` }, { name: tool.title, href: path }];
+  const crumbItems = [{ name: 'Home', href: '/' }, { name: category.title, href: hubUrl(category) }, { name: tool.title, href: path }];
   const related = TOOL_RELATED[tool.id].map((r) => { const t = toolById(r.id); return `<li><a href="${toolUrl(t)}">${esc(r.text)}</a><span class="text-muted">${esc(t.title)}</span></li>`; }).join('');
   const api = API.find((a) => a.tool === tool.id);
-  const apiNote = api ? `      <p>Developers can call this tool over HTTP: see <a href="/docs/#${api.id}">the <code>${esc(api.path)}</code> endpoint documentation</a>.</p>\n` : '';
+  const apiNote = api ? `      <p>Developers can call this tool over HTTP: see <a href="${api.path.startsWith('/api/check/') ? '/docs/#checks' : `/docs/#${api.id}`}">the <code>${esc(api.path)}</code> endpoint documentation</a>.</p>\n` : '';
   const title = `${tool.title} | ${SITE.name}`;
+  const generic = tool.mode !== 'legacy';
   const app = { '@type': 'WebApplication', '@id': `${siteUrl}${path}#app`, name: tool.title, description: tool.description, url: `${siteUrl}${path}`, applicationCategory: 'DeveloperApplication', operatingSystem: 'Any', browserRequirements: 'Requires JavaScript', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, mainEntityOfPage: { '@id': `${siteUrl}${path}#webpage` } };
+  const example = tool.example ? ` data-example="${esc(JSON.stringify(tool.example))}"` : '';
+  const clientNote = tool.mode === 'client' ? `<p class="alert alert-info">${icon('circle-info')}<span>This tool runs entirely in your browser. What you paste is not uploaded or sent to any server.</span></p>\n  ` : '';
   const body = `${nav(tool.id)}
-<main id="main" class="container page" tabindex="-1" data-tool="${tool.id}">
+<main id="main" class="container page" tabindex="-1" data-tool="${tool.id}" data-mode="${tool.mode}">
   <header class="page-header">
     ${crumbs(crumbItems)}
     <h1 class="page-title">${icon(tool.icon)}<span>${esc(tool.title)}</span></h1>
     <p class="page-description">${esc(tool.description)}</p>
   </header>
-  <section class="tool-panel" aria-label="${esc(tool.title)} form">
-    <form id="tool-form" class="tool-form" novalidate>
+  ${clientNote}<section class="tool-panel" aria-label="${esc(tool.title)} form">
+    <form id="tool-form" class="tool-form" novalidate${example}>
       ${tool.fields.map((f) => field(f)).join('\n      ')}
       <div class="actions">
-        <button type="submit" class="btn btn-primary" id="submit-btn">${icon('magnifying-glass')}<span>Check</span></button>
+        <button type="submit" class="btn btn-primary" id="submit-btn">${icon('magnifying-glass')}<span>${esc(tool.action || 'Check')}</span></button>
         <button type="button" class="btn" id="cancel-btn" hidden>${icon('xmark')}<span>Cancel</span></button>
-        <button type="reset" class="btn" id="clear-btn">${icon('eraser')}<span>Clear</span></button>
+        <button type="reset" class="btn" id="clear-btn">${icon('eraser')}<span>Clear</span></button>${tool.example ? `\n        <button type="button" class="btn" id="example-btn">${icon('wand-magic-sparkles')}<span>Use example</span></button>` : ''}
       </div>
       <p class="alert alert-danger" id="form-error" role="alert" hidden></p>
     </form>
-    <noscript><p class="alert alert-danger">This tool needs JavaScript to run queries.</p></noscript>
+    <noscript><p class="alert alert-danger">This tool needs JavaScript to run.</p></noscript>
   </section>
   <section id="results" class="results" aria-label="Results" data-state="empty">
-    <div class="state state-empty">${icon('circle-info')}<p>Enter a value above and press Check. Results appear here.</p></div>
+    <div class="state state-empty">${icon('circle-info')}<p>Enter a value above and press ${esc(tool.action || 'Check')}. Results appear here.</p></div>
   </section>
   <div class="tool-docs">
     <section class="prose" aria-labelledby="about-h">
@@ -207,30 +232,94 @@ ${apiNote}    </section>
     <section class="prose" aria-labelledby="related-h">
       <h2 id="related-h">Related tools</h2>
       <ul class="related-list">${related}</ul>
-      <p><a href="/#${category.id}">Back to all ${esc(category.title)}</a></p>
+      <p><a href="${hubUrl(category)}">Back to all ${esc(category.title)}</a></p>
     </section>
   </div>
 </main>
 ${footer()}`;
   return layout({
-    headHtml: head({ title, description: tool.description, path, siteUrl, modules: SHARED_MODULES.concat(`tools/${tool.id}/index.js`), jsonLd: jsonLdGraph({ siteUrl, path, name: title, description: tool.description, crumbItems, extra: [app] }) }),
+    headHtml: head({ title, description: tool.description, path, siteUrl, modules: generic ? GENERIC_MODULES : SHARED_MODULES.concat(`tools/${tool.id}/index.js`), jsonLd: jsonLdGraph({ siteUrl, path, name: title, description: tool.description, crumbItems, extra: [app] }) }),
     body,
-    scripts: `<script type="module" src="${assets.base}/js/tools/${tool.id}/index.js"></script>`,
+    scripts: `<script type="module" src="${assets.base}/js/${generic ? 'tools/generic.js' : `tools/${tool.id}/index.js`}"></script>`,
+  });
+}
+
+export function renderHub(category, siteUrl) {
+  const path = hubUrl(category);
+  const tools = toolsInCategory(category.id);
+  const crumbItems = [{ name: 'Home', href: '/' }, { name: category.title, href: path }];
+  const others = ACTIVE_CATEGORIES.filter((c) => c.id !== category.id).map((c) => `<li><a href="${hubUrl(c)}">${esc(c.title)}</a><span class="text-muted">${esc(c.summary)}</span></li>`).join('');
+  const title = `${category.title}: ${plural(tools.length, 'free checker')} | ${SITE.name}`;
+  const itemList = { '@type': 'ItemList', '@id': `${siteUrl}${path}#tools`, numberOfItems: tools.length, itemListElement: tools.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.title, url: `${siteUrl}${toolUrl(t)}` })) };
+  const body = `${nav(null)}
+<main id="main" class="container page" tabindex="-1">
+  <header class="page-header">
+    ${crumbs(crumbItems)}
+    <h1 class="page-title">${icon(category.icon)}<span>${esc(category.title)}</span></h1>
+    <p class="page-description">${esc(category.description)}</p>
+  </header>
+  <section class="prose" aria-labelledby="intro-h"><h2 id="intro-h">About these tools</h2><p>${esc(category.intro)}</p></section>
+  <section class="page-section" aria-labelledby="list-h">
+    <h2 id="list-h" class="section-title">${plural(tools.length, 'tool')} in this category</h2>
+    <ul class="tool-grid">${tools.map(toolCard).join('')}</ul>
+  </section>
+  <section class="prose page-section" aria-labelledby="others-h">
+    <h2 id="others-h">Other tool categories</h2>
+    <ul class="related-list">${others}</ul>
+    <p>Looking for something specific? <a href="/tools/">Search all ${TOOLS.length} tools</a>.</p>
+  </section>
+</main>
+${footer()}`;
+  return layout({
+    headHtml: head({ title, description: category.description, path, siteUrl, modules: ['components/navigation.js'], jsonLd: jsonLdGraph({ siteUrl, path, name: title, description: category.description, crumbItems, extra: [itemList] }) }),
+    body,
+    scripts: navScript(),
+  });
+}
+
+export function renderToolsIndex(siteUrl) {
+  const path = '/tools/';
+  const crumbItems = [{ name: 'Home', href: '/' }, { name: 'All tools', href: path }];
+  const desc = `Browse and search all ${TOOLS.length} Checker Tools: website, SEO, security, DNS and network, developer and AI crawler checkers that return real results.`;
+  const sections = ACTIVE_CATEGORIES.map((c) => `<section aria-labelledby="idx-${c.id}-h" class="page-section tool-index-group" data-group>
+    <h2 id="idx-${c.id}-h" class="section-title"><a href="${hubUrl(c)}">${esc(c.title)}</a></h2>
+    <ul class="tool-list">${toolsInCategory(c.id).map((t) => `<li data-search="${esc(`${t.title} ${t.summary} ${c.short}`.toLowerCase())}"><a href="${toolUrl(t)}">${icon(t.icon)}<span class="tool-list-title">${esc(t.title)}</span></a><span class="text-muted">${esc(t.summary)}</span></li>`).join('')}</ul>
+  </section>`).join('\n  ');
+  const body = `${nav(null)}
+<main id="main" class="container page" tabindex="-1">
+  <header class="page-header">
+    ${crumbs(crumbItems)}
+    <h1 class="page-title">${icon('list-check')}<span>All tools</span></h1>
+    <p class="page-description">${esc(desc)}</p>
+  </header>
+  <div class="field tool-filter">
+    <label for="tool-filter">Filter tools</label>
+    <input class="input" id="tool-filter" type="search" placeholder="Type a tool name or topic, for example redirect, dns, jwt" autocomplete="off" spellcheck="false" aria-describedby="tool-filter-status">
+    <p class="hint" id="tool-filter-status" role="status" aria-live="polite">Showing all ${TOOLS.length} tools.</p>
+  </div>
+  <p id="tool-filter-empty" class="alert alert-info" hidden>${icon('circle-info')}<span>No tool matches that search. Try a shorter word.</span></p>
+  ${sections}
+</main>
+${footer()}`;
+  return layout({
+    headHtml: head({ title: `All ${TOOLS.length} tools | ${SITE.name}`, description: desc, path, siteUrl, modules: ['components/navigation.js', 'components/tool-filter.js'], jsonLd: jsonLdGraph({ siteUrl, path, name: `All tools | ${SITE.name}`, description: desc, crumbItems }) }),
+    body,
+    scripts: `${navScript()}\n<script type="module" src="${assets.base}/js/components/tool-filter.js"></script>`,
   });
 }
 
 export function renderHome(siteUrl) {
-  const sections = CATEGORIES.map((c) => `<section aria-labelledby="${c.id}-h" id="${c.id}" class="page-section">
-    <h2 id="${c.id}-h" class="section-title">${esc(c.title)}</h2>
+  const sections = ACTIVE_CATEGORIES.map((c) => `<section aria-labelledby="${c.id}-h" id="${c.id}" class="page-section">
+    <h2 id="${c.id}-h" class="section-title"><a href="${hubUrl(c)}">${esc(c.title)}</a></h2>
     <p class="text-muted">${esc(c.summary)}</p>
-    <ul class="tool-grid">${toolsInCategory(c.id).map((t) => `<li class="tool-card"><a href="${toolUrl(t)}">${icon(t.icon)}<h3>${esc(t.title)}</h3><p>${esc(t.summary)}</p></a></li>`).join('')}</ul>
+    <ul class="tool-chips">${toolsInCategory(c.id).map((t) => `<li><a href="${toolUrl(t)}">${icon(t.icon)}<span>${esc(t.title)}</span></a></li>`).join('')}</ul>
   </section>`).join('\n  ');
   const desc = `${SITE.description} Every result comes from a live query.`;
   const body = `${nav(null)}
 <main id="main" class="container page" tabindex="-1">
   <header class="page-header">
-    <h1 class="page-title">Network and domain checker tools</h1>
-    <p class="page-description">${esc(SITE.description)} Every result comes from a live query to a public DNS resolver, RDAP registry or the target server. Nothing is simulated, and when a service is unavailable you see the actual failure.</p>
+    <h1 class="page-title">Website, DNS, security and SEO checker tools</h1>
+    <p class="page-description">${esc(SITE.description)} ${TOOLS.length} tools, and every result comes from a live query to a public DNS resolver, RDAP registry, named data provider or the target server. Nothing is simulated, and when a service is unavailable you see the actual failure. <a href="/tools/">Search all tools</a>.</p>
   </header>
   ${sections}
   <section class="prose page-section" aria-labelledby="how-h">
@@ -238,15 +327,16 @@ export function renderHome(siteUrl) {
     <ul>
       <li>DNS tools query public resolvers over DNS-over-HTTPS and name the resolver in every result.</li>
       <li>WHOIS / RDAP finds the registry through the IANA bootstrap file, so each TLD is queried at its own server.</li>
-      <li>HTTP tools make server-side requests from Cloudflare with SSRF protection. Private and internal addresses are blocked.</li>
-      <li>The SSL checker performs a real TLS 1.2 handshake. It has documented limits, listed on its page.</li>
+      <li>Website, SEO and security checks request the page server-side from Cloudflare with SSRF protection. Private and internal addresses are blocked.</li>
+      <li>Developer tools run in your browser, so tokens and code you paste are never uploaded.</li>
+      <li>Third-party data (geolocation, reputation, subdomains) names its provider, and tools that need an API key say so instead of returning made-up data.</li>
     </ul>
     <p>Developers can use the same engine through the <a href="/docs/">API documentation</a>. Read how queries are handled in <a href="/privacy/">privacy and data handling</a>.</p>
   </section>
 </main>
 ${footer()}`;
   return layout({
-    headHtml: head({ title: `${SITE.name}: DNS, RDAP, HTTP, SSL and IP checkers`, description: desc, path: '/', siteUrl, modules: ['components/navigation.js'], jsonLd: jsonLdGraph({ siteUrl, path: '/', name: SITE.name, description: desc }) }),
+    headHtml: head({ title: `${SITE.name}: website, DNS, security and SEO checkers`, description: desc, path: '/', siteUrl, modules: ['components/navigation.js'], jsonLd: jsonLdGraph({ siteUrl, path: '/', name: SITE.name, description: desc }) }),
     body,
     scripts: navScript(),
   });
@@ -289,7 +379,13 @@ export function renderDocs(siteUrl) {
   </section>
   <section class="prose page-section" aria-labelledby="endpoints-h">
     <h2 id="endpoints-h">Endpoints</h2>
-    ${API.map(endpointDoc).join('\n    ')}
+    ${API_LEGACY.map(endpointDoc).join('\n    ')}
+  </section>
+  <section class="prose page-section" aria-labelledby="checks-h" id="checks">
+    <h2 id="checks-h">Checker endpoints</h2>
+    <p>Every other server-side tool uses one route, <code>GET /api/check/{id}</code>, and returns the shared report format: <code>status</code> (<code>pass</code>, <code>warn</code>, <code>fail</code> or <code>info</code>), <code>headline</code>, <code>findings</code> (severity, evidence, remediation), <code>sections</code>, <code>providers</code>, <code>unavailable</code> and <code>checkedAt</code>. Parameters are listed per tool below and in the <a href="/openapi.json">OpenAPI specification</a>. Developer tools run in the browser and have no endpoint.</p>
+    ${table(['Tool', 'Endpoint', 'Parameters', 'Per minute'], API_CHECKS.map((a) => [`<a href="${toolUrl(toolById(a.tool))}">${esc(toolById(a.tool).title)}</a>`, `<code>${esc(a.path)}</code>`, a.params.map((p) => `<code>${esc(p.name)}${p.required ? '*' : ''}</code>`).join(', '), String(a.limit)]))}
+    <p>Parameters marked with * are required. Example: <code>/api/check/redirect-checker?url=http://github.com</code>.</p>
   </section>
   <section class="prose page-section" aria-labelledby="errors-h"><h2 id="errors-h">Error codes</h2>${errors}</section>
   <section class="prose page-section" aria-labelledby="types-h">
@@ -387,8 +483,8 @@ export function renderSitemap(siteUrl, pages) {
 export const renderRobots = (siteUrl) => `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
 
 export function renderLlms(siteUrl) {
-  const tools = CATEGORIES.map((c) => `### ${c.title}\n${toolsInCategory(c.id).map((t) => `- [${t.title}](${siteUrl}${toolUrl(t)}): ${t.description}`).join('\n')}`).join('\n\n');
-  const endpoints = API.map((a) => `- \`GET ${a.path}\` (${a.params.map((p) => `${p.name}${p.required ? '' : '?'}`).join(', ')}): ${a.summary}. Example: ${siteUrl}${a.example}`).join('\n');
+  const tools = ACTIVE_CATEGORIES.map((c) => `### ${c.title}\n${toolsInCategory(c.id).map((t) => `- [${t.title}](${siteUrl}${toolUrl(t)}): ${t.description}`).join('\n')}`).join('\n\n');
+  const endpoints = API_LEGACY.map((a) => `- \`GET ${a.path}\` (${a.params.map((p) => `${p.name}${p.required ? '' : '?'}`).join(', ')}): ${a.summary}. Example: ${siteUrl}${a.example}`).join('\n');
   return `# ${SITE.name}
 
 > ${SITE.description} Every result comes from a live query to a public DNS resolver, RDAP registry or the target server. Nothing is simulated. This file is generated from the site's source at build time.
@@ -409,9 +505,12 @@ ${tools}
 
 ## API endpoints
 
+Tool categories: ${ACTIVE_CATEGORIES.map((c) => `[${c.title}](${siteUrl}${hubUrl(c)})`).join(', ')}. All tools with search: ${siteUrl}/tools/
+
 All endpoints are \`GET\`, return JSON of the form \`{"ok":true,...}\` or \`{"ok":false,"error":{"code","message"}}\`, are same-origin (no CORS headers) and rate limited. The API serves this website; use it considerately.
 
 ${endpoints}
+- \`GET /api/check/{id}\`: one route for the ${API_CHECKS.length} other server-side tools; \`id\` is the tool's URL slug (for example \`redirect-checker\`). Returns the shared report format. Parameters per tool are in ${siteUrl}/openapi.json. Example: ${siteUrl}/api/check/redirect-checker?url=http://github.com. Developer tools run in the browser and have no endpoint.
 
 ## Capabilities and behaviour
 

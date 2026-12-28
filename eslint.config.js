@@ -17,9 +17,9 @@ export default [
     },
   },
   // Browser code
-  { files: ['src/components/**', 'src/tools/**', 'src/core/api-client.js', 'src/core/dom.js'], languageOptions: { globals: globals.browser } },
+  { files: ['src/components/**', 'src/tools/**', 'src/client-tools/**', 'src/core/api-client.js', 'src/core/dom.js'], languageOptions: { globals: globals.browser } },
   // Workers runtime (Pages Functions and shared services) and Web-standard globals
-  { files: ['functions/**', 'src/services/**', 'src/core/**'], languageOptions: { globals: { ...globals.serviceworker, ...globals.browser } } },
+  { files: ['functions/**', 'src/services/**', 'src/core/**', 'src/server/**', 'src/engines/**', 'src/providers/**', 'src/catalog/**'], languageOptions: { globals: { ...globals.serviceworker, ...globals.browser } } },
   // Build + tests run in Node
   { files: ['scripts/**', 'tests/**', 'eslint.config.js', 'playwright.config.js'], languageOptions: { globals: { ...globals.node, fetch: 'readonly', Response: 'readonly', Request: 'readonly', AbortSignal: 'readonly' } } },
   // e2e tests pass callbacks to page.evaluate(), which run in the browser
