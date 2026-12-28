@@ -26,7 +26,8 @@ export function documentCsp(scriptHashes) {
     'media-src': ["'none'"],
     'object-src': ["'none'"],
     'frame-src': ["'none'"],
-    'worker-src': ["'none'"],
+    // 'self' only: the regex tester runs user patterns in a same-origin Web Worker so catastrophic backtracking cannot freeze the page
+    'worker-src': ["'self'"],
     'manifest-src': ["'none'"],
     'base-uri': ["'none'"],
     'form-action': ["'none'"],

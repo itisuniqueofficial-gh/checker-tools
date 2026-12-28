@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { SITE, DNS_TYPE_LIST } from '../src/core/constants.js';
 import { TOOLS } from '../src/core/tools.js';
-import { API } from '../src/core/api-spec.js';
+import { API, API_LEGACY } from '../src/core/api-spec.js';
 
 const siteUrl = (process.env.SITE_URL || SITE.url).replace(/\/$/, '');
 const problems = [];
@@ -91,7 +91,7 @@ for (const p of pages) {
     if (tool) {
       const app = graph.find((n) => n['@type'] === 'WebApplication');
       if (!app || app.name !== tool.title || app.offers?.price !== '0') fail(`${at}: WebApplication structured data incorrect`);
-      if (JSON.stringify(ld).match(/aggregateRating|review/i)) fail(`${at}: ratings/reviews must never be added`);
+      if (JSON.stringify(ld).match(/aggregateRating|"@type":"Review"|reviewRating/i)) fail(`${at}: ratings/reviews must never be added`);
     }
   }
 }
@@ -147,7 +147,8 @@ for (const t of TOOLS) {
 const llms = read('llms.txt');
 if (!llms.startsWith('# ')) fail('llms.txt: must start with an H1');
 for (const t of TOOLS) if (!llms.includes(`${siteUrl}/${t.path}/`)) fail(`llms.txt: missing ${t.title}`);
-for (const a of API) if (!llms.includes(a.path)) fail(`llms.txt: missing endpoint ${a.path}`);
+for (const a of API_LEGACY) if (!llms.includes(a.path)) fail(`llms.txt: missing endpoint ${a.path}`);
+if (!llms.includes('/api/check/{id}')) fail('llms.txt: missing the /api/check/{id} route');
 for (const t of DNS_TYPE_LIST) if (!new RegExp(`\\b${t}\\b`).test(llms)) fail(`llms.txt: missing DNS type ${t}`);
 for (const m of llms.matchAll(/\]\((https?:\/\/[^)]+)\)/g)) {
   if (!m[1].startsWith(siteUrl) && !m[1].startsWith('https://')) fail(`llms.txt: bad link ${m[1]}`);
@@ -163,7 +164,7 @@ try { spec = JSON.parse(read('openapi.json')); } catch { fail('openapi.json: inv
 if (spec) {
   if (!spec.openapi?.startsWith('3.1')) fail('openapi.json: version');
   if (JSON.stringify(Object.keys(spec.paths).sort()) !== JSON.stringify(API.map((a) => a.path).sort())) fail('openapi.json: paths differ from API spec');
-  for (const a of API) if (!existsSync(join('functions/api', `${a.id}.js`))) fail(`API ${a.id}: functions/api/${a.id}.js missing`);
+  for (const a of API_LEGACY) if (!existsSync(join('functions/api', `${a.id}.js`))) fail(`API ${a.id}: functions/api/${a.id}.js missing`);
 }
 
 if (problems.length) {

@@ -70,6 +70,7 @@ export const endpointOptions = (id) => {
 };
 
 export const ERROR_CODES_EXTRA = {
+  CHECK_TIMEOUT: [504, 'The check did not finish within 25 seconds.'],
   UNKNOWN_TOOL: [404, 'No checker with that id exists.'],
   PROVIDER_NOT_CONFIGURED: [503, 'The tool needs a third-party API key that the site owner has not configured. No data is fabricated.'],
   PROVIDER_RATE_LIMITED: [429, 'A third-party data provider is rate limiting requests.'],

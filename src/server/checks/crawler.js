@@ -31,8 +31,8 @@ async function aiCrawlerChecker(v, ctx) {
   if (r.state === 'unreachable') return connectionFailureReport(r.trace, r.robotsUrl);
   const path = v.path ? (v.path.startsWith('/') ? v.path : `/${v.path}`) : pathOf(v.url);
   const rows = AI_BOTS.map((b) => {
-    const res = r.state === 'present' ? isAllowed(r.parsed, b.token.toLowerCase(), path) : { allowed: r.state === 'absent', rule: null, agent: null };
-    const named = r.parsed.groups.some((g) => g.agents.includes(b.token.toLowerCase()));
+    const res = r.state === 'present' ? isAllowed(r.parsed, b.product.toLowerCase(), path) : { allowed: r.state === 'absent', rule: null, agent: null };
+    const named = r.parsed.groups.some((g) => g.agents.includes(b.product.toLowerCase()));
     return { ...b, allowed: res.allowed, rule: res.rule, via: named ? 'Named group' : res.agent === '*' ? 'Default (*) group' : 'No group: allowed by default' };
   });
   const blocked = rows.filter((x) => !x.allowed);
@@ -41,13 +41,13 @@ async function aiCrawlerChecker(v, ctx) {
   const training = blocked.filter((b) => b.purpose === 'training');
   const search = blocked.filter((b) => b.purpose === 'search' || b.purpose === 'user');
   if (blocked.length === rows.length) findings.push(finding('info', 'Every listed AI crawler is blocked for this path', { evidence: `${blocked.length} of ${rows.length}`, remediation: 'If you want to appear in AI search answers, allow the search and user-fetch crawlers while blocking training ones.' }));
-  else if (training.length && !search.length) findings.push(finding('info', 'Training crawlers are blocked, AI search crawlers are allowed', { evidence: training.map((b) => b.token).join(', '), remediation: 'This is a common policy: opt out of model training but remain available to AI search and assistants.' }));
+  else if (training.length && !search.length) findings.push(finding('info', 'Training crawlers are blocked, AI search crawlers are allowed', { evidence: training.map((b) => b.product).join(', '), remediation: 'This is a common policy: opt out of model training but remain available to AI search and assistants.' }));
   if (!blocked.length && r.state === 'present') findings.push(finding('info', 'No AI crawler is restricted', { evidence: 'All listed crawlers may fetch this path according to robots.txt.', remediation: 'Add Disallow rules for the crawlers you want to exclude, for example "User-agent: GPTBot" and "Disallow: /".' }));
   return makeReport({
     status: findings.some((f) => f.severity !== 'info') ? worst(findings) : 'info', target: r.robotsUrl, findings,
     headline: `${rows.length - blocked.length} of ${rows.length} known AI crawlers may fetch ${path} according to robots.txt${r.state === 'absent' ? ' (no robots.txt: everything is allowed)' : ''}.`,
     sections: [tableSection(`Access for ${path}`, [{ key: 'token', label: 'Crawler', mono: true }, { key: 'operator', label: 'Operator' }, { key: 'purpose', label: 'Purpose' }, { key: 'result', label: 'robots.txt says' }, { key: 'why', label: 'Decided by' }],
-      rows.map((b) => ({ token: b.token, operator: b.operator, purpose: PURPOSE_LABEL[b.purpose], result: b.allowed ? cell('Allowed', 'ok') : cell('Blocked', 'err'), why: b.rule ? `${b.rule.type === 'allow' ? 'Allow' : 'Disallow'}: ${b.rule.pattern} (line ${b.rule.line}) · ${b.via}` : b.via })))],
+      rows.map((b) => ({ token: b.product, operator: b.operator, purpose: PURPOSE_LABEL[b.purpose], result: b.allowed ? cell('Allowed', 'ok') : cell('Blocked', 'err'), why: b.rule ? `${b.rule.type === 'allow' ? 'Allow' : 'Disallow'}: ${b.rule.pattern} (line ${b.rule.line}) · ${b.via}` : b.via })))],
     notes: ['robots.txt is a voluntary standard: well-behaved crawlers follow it, others may not, and it does not stop content that is already in a model or index. Whether any AI product uses, cites or ranks your content cannot be determined from robots.txt. Tokens follow each operator\'s published documentation and can change.'],
   });
 }
@@ -58,28 +58,28 @@ async function robotsAiRulesChecker(v, ctx) {
   if (r.state !== 'present') return makeReport({ status: 'info', target: r.robotsUrl, headline: r.state === 'absent' ? 'No robots.txt: no AI-specific rules exist.' : 'robots.txt is not usable.', findings: [finding('info', r.state === 'absent' ? 'No robots.txt' : 'robots.txt is not a text file', { evidence: `${r.robotsUrl} → HTTP ${r.trace.status}`, remediation: 'Create /robots.txt with a group per AI crawler you want to allow or disallow.' })] });
   const p = r.parsed;
   const findings = [];
-  const tokens = new Set(AI_BOTS.map((b) => b.token.toLowerCase()));
+  const tokens = new Set(AI_BOTS.map((b) => b.product.toLowerCase()));
   const agentsUsed = [...new Set(p.groups.flatMap((g) => g.agents))];
-  const named = AI_BOTS.filter((b) => agentsUsed.includes(b.token.toLowerCase()));
-  const unnamed = AI_BOTS.filter((b) => !agentsUsed.includes(b.token.toLowerCase()));
+  const named = AI_BOTS.filter((b) => agentsUsed.includes(b.product.toLowerCase()));
+  const unnamed = AI_BOTS.filter((b) => !agentsUsed.includes(b.product.toLowerCase()));
   for (const a of agentsUsed) if (COMMON_TOKEN_MISTAKES[a]) findings.push(finding('medium', `"${a}" is not a valid crawler token`, { evidence: `User-agent: ${a}`, remediation: `Use ${COMMON_TOKEN_MISTAKES[a]}. Crawlers ignore groups for tokens they do not recognize.` }));
   const star = p.groups.find((g) => g.agents.includes('*'));
   const starBlocksAll = star?.rules.some((x) => x.type === 'disallow' && x.pattern === '/');
   for (const b of named) {
-    const g = p.groups.filter((x) => x.agents.includes(b.token.toLowerCase()));
+    const g = p.groups.filter((x) => x.agents.includes(b.product.toLowerCase()));
     const blocksAll = g.some((x) => x.rules.some((y) => y.type === 'disallow' && y.pattern === '/'));
     const allowsAll = g.every((x) => x.rules.every((y) => !(y.type === 'disallow' && y.pattern)));
-    if (starBlocksAll && allowsAll) findings.push(finding('info', `${b.token} is explicitly allowed while * is blocked`, { evidence: `User-agent: ${b.token} has no Disallow, but User-agent: * has Disallow: /`, remediation: 'This is a valid allow-list pattern; confirm it is intentional.' }));
-    if (blocksAll && b.purpose === 'user') findings.push(finding('info', `${b.token} (user-requested fetches) is blocked`, { evidence: `${b.operator} fetches pages only when a person asks an assistant to.`, remediation: 'Blocking it prevents assistants from reading the page for users.' }));
+    if (starBlocksAll && allowsAll) findings.push(finding('info', `${b.product} is explicitly allowed while * is blocked`, { evidence: `User-agent: ${b.product} has no Disallow, but User-agent: * has Disallow: /`, remediation: 'This is a valid allow-list pattern; confirm it is intentional.' }));
+    if (blocksAll && b.purpose === 'user') findings.push(finding('info', `${b.product} (user-requested fetches) is blocked`, { evidence: `${b.operator} fetches pages only when a person asks an assistant to.`, remediation: 'Blocking it prevents assistants from reading the page for users.' }));
   }
   if (!named.length) findings.push(finding('info', 'No AI crawler is named in robots.txt', { evidence: 'All AI crawlers fall under the default (*) group.', remediation: 'Add a group per crawler if you want a different policy for AI than for search engines.' }));
   const signals = contentSignals(p);
   if (signals.length) findings.push(finding('info', 'Content-Signal directives found', { evidence: signals.map((s) => `${s.agents.join(',')}: ${Object.entries(s.signals).map(([k, x]) => `${k}=${x}`).join(', ')}`).join(' | '), remediation: 'Content signals express preferences for search, AI input and AI training; they are a preference signal, not enforcement.' }));
   for (const i of p.issues.filter((x) => !/Content-Signal/i.test(x.text))) findings.push(finding('low', `Line ${i.line}: ${i.problem}`, { evidence: i.text, remediation: 'Fix or remove the line.' }));
   const rows = AI_BOTS.map((b) => {
-    const g = groupFor(p, b.token.toLowerCase());
-    const own = p.groups.some((x) => x.agents.includes(b.token.toLowerCase()));
-    return { token: b.token, purpose: PURPOSE_LABEL[b.purpose], source: own ? cell('Own group', 'ok') : g.agent === '*' ? cell('Falls back to *', 'unknown') : cell('No group', 'unknown'), rules: g.rules.length ? g.rules.slice(0, 4).map((x) => `${x.type === 'allow' ? 'Allow' : 'Disallow'}: ${x.pattern || '(empty)'}`).join('; ') : '-' };
+    const g = groupFor(p, b.product.toLowerCase());
+    const own = p.groups.some((x) => x.agents.includes(b.product.toLowerCase()));
+    return { token: b.product, purpose: PURPOSE_LABEL[b.purpose], source: own ? cell('Own group', 'ok') : g.agent === '*' ? cell('Falls back to *', 'unknown') : cell('No group', 'unknown'), rules: g.rules.length ? g.rules.slice(0, 4).map((x) => `${x.type === 'allow' ? 'Allow' : 'Disallow'}: ${x.pattern || '(empty)'}`).join('; ') : '-' };
   });
   return makeReport({
     status: findings.some((f) => f.severity !== 'info') ? worst(findings) : 'info', target: r.robotsUrl, findings,

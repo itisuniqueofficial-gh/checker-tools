@@ -51,6 +51,13 @@ export const TOOL_CASES = [
   { path: '/ip-lookup/', fill: { ip: '8.8.8.8' }, expect: /AS15169/ },
   { path: '/cname-checker/', fill: { name: 'www.github.com' }, expect: /CNAME chain/ },
   { path: '/dns-propagation-checker/', fill: { name: 'example.com' }, expect: /answers for example\.com/ },
+  // one representative of every other category (server tools hit real services; the word counter runs in the browser)
+  { path: '/redirect-checker/', fill: { url: 'http://github.com' }, expect: /Request chain/ },
+  { path: '/meta-tag-checker/', fill: { url: 'https://example.org' }, expect: /Essentials/ },
+  { path: '/http-security-headers-checker/', fill: { url: 'https://github.com' }, expect: /Security headers/ },
+  { path: '/mx-lookup/', fill: { domain: 'github.com' }, expect: /Mail servers/ },
+  { path: '/ai-crawler-checker/', fill: { url: 'https://www.cloudflare.com' }, expect: /Access for/ },
+  { path: '/word-counter/', fill: { text: 'Hello world. Two short sentences.' }, expect: /Counts/ },
 ];
 
 // Against a live Cloudflare-served site (PW_BASE_URL) Cloudflare injects scripts of its own: Web Analytics beacons and an inline

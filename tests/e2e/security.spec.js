@@ -125,7 +125,7 @@ setTimeout(() => { window.__probe.timer = window.__t === 1; window.__probe.done 
       const frame = document.createElement('iframe');
       frame.src = '/privacy/';
       document.body.append(frame);
-      try { new Worker('/assets/none.js'); out.workerCreated = true; } catch { out.workerCreated = 'blocked'; }
+      try { new Worker(URL.createObjectURL(new Blob(['1']))); out.workerCreated = true; } catch { out.workerCreated = 'blocked'; }
       const obj = document.createElement('object');
       obj.data = '/favicon.svg';
       document.body.append(obj);

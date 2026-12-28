@@ -165,11 +165,12 @@ test.describe('navigation architecture', () => {
     expect(seen.has('/llms.txt') && seen.has('/openapi.json')).toBe(true);
   });
 
-  test('breadcrumb category link returns to the right section of the home page', async ({ page }) => {
+  test('breadcrumb category link opens the category hub that lists the tool', async ({ page }) => {
     await page.goto('/dns-checker/');
-    await page.click('.breadcrumbs a:has-text("DNS Tools")');
-    await expect(page).toHaveURL(/\/#dns$/);
-    await expect(page.locator('#dns')).toBeInViewport();
+    await page.click('.breadcrumbs a:has-text("DNS & Network Tools")');
+    await expect(page).toHaveURL(/\/dns-network-tools\/$/);
+    await expect(page.locator('h1')).toHaveText('DNS & Network Tools');
+    await expect(page.locator('main a[href="/dns-checker/"]').first()).toBeVisible();
   });
 
   test('unknown routes return a real 404 page, the API 404s as JSON-free error, and robots/sitemap are served', async ({ request }) => {

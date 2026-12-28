@@ -30,7 +30,7 @@ export const SECURITY_TOOLS = [
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://github.com' }, expect: /HSTS/, limit: 12,
     about: 'Reads the Strict-Transport-Security header, tests the plain-HTTP redirect and asks hstspreload.org whether the domain is preloaded or eligible.',
     limits: ['Preload status comes from hstspreload.org; if it is unavailable the result says so.', 'The preload list is shared by Chrome, Firefox, Safari and Edge but each browser updates it on its own schedule.'],
-    related: ['http-security-headers-checker', 'ssl', 'tls-version-checker'],
+    related: ['http-security-headers-checker', 'ssl', 'tls-version-checker', 'exposed-files-checker'],
   },
   {
     id: 'cookie-security-checker', short: 'Cookies', icon: 'cookie-bite', title: 'Cookie Security Checker',
@@ -39,7 +39,7 @@ export const SECURITY_TOOLS = [
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://github.com' }, expect: /cookie/i, limit: 15,
     about: 'Reads the Set-Cookie headers of the response and evaluates each attribute. Cookie values are never included in the result.',
     limits: ['Only cookies set by this single response are seen: not after login, not from JavaScript, not from other pages.', 'HttpOnly is flagged only for names that look like session or token cookies.'],
-    related: ['http-security-headers-checker', 'csp-checker', 'headers'],
+    related: ['http-security-headers-checker', 'csp-checker', 'headers', 'exposed-files-checker'],
   },
   {
     id: 'mixed-content-checker', short: 'Mixed content', icon: 'triangle-exclamation', title: 'Mixed Content Checker',

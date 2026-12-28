@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ROUTES, TOOL_CASES, watchConsole, findOverlaps } from './helpers.js';
+import { CATEGORIES, featuredInCategory, toolsInCategory } from '../../src/catalog/index.js';
 
 const LONG = 'a'.repeat(300);
 const LONG_NAME = `${'x'.repeat(60)}.${'y'.repeat(60)}.${'z'.repeat(60)}.example.com`;
@@ -116,7 +117,8 @@ test.describe('desktop tools menu (1440px)', () => {
     expect(await page.evaluate(findOverlaps)).toEqual([]);
     await expect(panel.locator('[aria-current="page"]')).toHaveText('DNS');
     const links = await panel.locator('a').count();
-    expect(links).toBe(13); // 10 tools + 3 resources
+    const active = CATEGORIES.filter((c) => toolsInCategory(c.id).length);
+    expect(links).toBe(active.reduce((n, c) => n + featuredInCategory(c.id).length + 1, 0) + 3); // featured tools + one 'all tools' link per category + 3 resources
   });
 
   test('keyboard: Enter/Space open, Tab enters the menu, Escape closes and restores focus, Tab away closes', async ({ page }) => {

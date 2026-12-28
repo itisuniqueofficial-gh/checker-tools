@@ -68,6 +68,11 @@ test('endpoint wrapper: method, origin, rate limit, errors', async () => {
   assert.ok(limited.headers.get('retry-after'));
 });
 
-test('every registered tool has a client module', () => {
-  for (const t of TOOLS) assert.ok(existsSync(new URL(`../../src/tools/${t.id}/index.js`, import.meta.url)), t.id);
+test('every registered tool has an implementation', async () => {
+  const { HANDLERS } = await import('../../src/server/index.js');
+  for (const t of TOOLS) {
+    if (t.mode === 'legacy') assert.ok(existsSync(new URL(`../../src/tools/${t.id}/index.js`, import.meta.url)), t.id);
+    else if (t.mode === 'client') assert.ok(existsSync(new URL(`../../src/client-tools/${t.id}.js`, import.meta.url)), t.id);
+    else assert.equal(typeof HANDLERS[t.id], 'function', t.id);
+  }
 });

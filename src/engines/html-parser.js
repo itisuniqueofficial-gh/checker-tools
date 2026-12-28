@@ -2,17 +2,11 @@
 // attributes (quoted values, comments, raw-text elements) well enough to extract what the checkers need, and it runs unchanged
 // in Workers, Node and the browser. It never builds a DOM and never executes anything.
 
-const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', copy: '©', reg: '®', mdash: '—', ndash: '–', hellip: '…', laquo: '«', raquo: '»', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', middot: '·', bull: '•', trade: '™', euro: '€', pound: '£' };
+import { decodeHtmlEntities } from './entities.js';
 
+/** Decodes character references (named and numeric); unknown ones are left as written. */
 export function decodeEntities(s) {
-  if (!s || !s.includes('&')) return s || '';
-  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (m, e) => {
-    if (e[0] === '#') {
-      const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : m;
-    }
-    return NAMED[e.toLowerCase()] ?? m;
-  });
+  return decodeHtmlEntities(s);
 }
 
 const RAW_TEXT = new Set(['script', 'style', 'textarea', 'title']);

@@ -1,7 +1,7 @@
 // DNS & network category (the ten original tools are defined in legacy.js). Behavior lives in src/server/checks/network.js.
 import { F } from './fields.js';
 
-const PORTS = [21, 22, 23, 53, 80, 110, 143, 443, 465, 587, 993, 995, 1433, 3306, 3389, 5432, 5900, 6379, 8080, 8443, 9200, 27017];
+const PORTS = [21, 22, 23, 25, 53, 80, 110, 143, 443, 465, 587, 993, 995, 1433, 3306, 3389, 5432, 5900, 6379, 8080, 8443, 9200, 27017];
 
 export const NETWORK_TOOLS = [
   {
@@ -11,7 +11,7 @@ export const NETWORK_TOOLS = [
     fields: [F.ip()], example: { ip: '8.8.8.8' }, expect: /dns\.google/i, limit: 20,
     about: 'Queries the PTR record for the address and looks each hostname up again to see whether it points back to the same IP (forward-confirmed reverse DNS).',
     limits: ['Only public addresses have reverse DNS.', 'Only the first five PTR names are verified.'],
-    related: ['ip', 'asn-lookup', 'spf-checker'],
+    related: ['ip', 'asn-lookup', 'spf-checker', 'port-availability-checker'],
   },
   {
     id: 'asn-lookup', short: 'ASN lookup', icon: 'hashtag', title: 'ASN Lookup', featured: true,
@@ -86,7 +86,7 @@ export const NETWORK_TOOLS = [
     fields: [F.domain()], example: { domain: 'github.com' }, expect: /IPv6/, limit: 8,
     about: 'Reads the A and AAAA records of the site, nameservers and mail servers and opens a TLS connection to the site\'s first IPv6 address.',
     limits: ['Connectivity is tested from one Cloudflare location.', 'Sites behind Cloudflare\'s proxy cannot be reached by raw connection from Workers; the result then reports DNS data only.'],
-    related: ['dns', 'nameservers', 'http2-checker'],
+    related: ['dns', 'nameservers', 'http2-checker', 'port-availability-checker'],
   },
   {
     id: 'ip-reputation-checker', short: 'IP reputation', icon: 'ban', title: 'IP Reputation Checker',

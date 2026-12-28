@@ -11,7 +11,8 @@ test('document CSP defines every required directive and passes the project lint'
   const d = parseCsp(csp);
   for (const name of REQUIRED_DIRECTIVES) assert.ok(name in d, name);
   assert.deepEqual(d['default-src'], ["'none'"]);
-  for (const name of ['object-src', 'base-uri', 'form-action', 'frame-ancestors', 'media-src', 'frame-src', 'worker-src', 'manifest-src']) assert.deepEqual(d[name], ["'none'"], name);
+  for (const name of ['object-src', 'base-uri', 'form-action', 'frame-ancestors', 'media-src', 'frame-src', 'manifest-src']) assert.deepEqual(d[name], ["'none'"], name);
+  assert.deepEqual(d['worker-src'], ["'self'"], 'same-origin workers only (regex tester)');
   assert.deepEqual(d['style-src'], ["'self'"]);
   assert.deepEqual(d['img-src'], ["'self'"]);
   assert.deepEqual(d['font-src'], ["'self'"]);
