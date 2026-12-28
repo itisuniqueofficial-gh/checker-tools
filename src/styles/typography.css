@@ -52,14 +52,19 @@ h2,
   line-height: var(--line-height-snug);
 }
 
-h3 {
+h3,
+h4 {
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-snug);
 }
 
+h4 {
+  color: var(--color-secondary);
+}
+
 p {
-  margin-block-end: var(--space-3);
+  margin-block-end: var(--paragraph-gap);
 }
 
 p:last-child {
@@ -87,13 +92,104 @@ a:hover {
   }
 }
 
-code {
+/* Inline technical text */
+code,
+kbd,
+samp {
   padding: 0 var(--space-1);
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
   background: var(--color-surface-muted);
   border-radius: var(--radius-control);
+}
+
+kbd {
+  border: var(--border-strong);
+}
+
+var {
+  font-family: var(--font-mono);
+  font-style: italic;
+}
+
+pre {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+/* Other text-level and grouping elements, so nothing falls back to inconsistent browser defaults */
+strong,
+b {
+  font-weight: var(--font-weight-semibold);
+}
+
+small {
+  font-size: var(--font-size-sm);
+}
+
+mark {
+  padding: 0 var(--space-1);
+  color: var(--color-text);
+  background: var(--color-warning-bg);
+  border-radius: var(--radius-control);
+}
+
+abbr[title] {
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
+blockquote {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-secondary);
+  border-inline-start: var(--space-1) solid var(--color-border);
+}
+
+hr {
+  height: 0;
+  margin: var(--space-6) 0;
+  border: 0;
+  border-block-start: var(--border);
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption,
+caption {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+details {
+  border: var(--border);
+  border-radius: var(--radius-control);
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+details > :not(summary) {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+/* Description lists outside the result key/value component */
+dt {
+  font-weight: var(--font-weight-semibold);
+}
+
+dd + dt {
+  margin-block-start: var(--space-2);
 }
 
 .text-muted {
@@ -123,6 +219,15 @@ code {
   padding-inline-start: var(--space-6);
 }
 
-.prose li + li {
+.prose li {
+  padding-inline-start: var(--space-1);
+}
+
+.prose li + li,
+.prose li > :is(ul, ol) {
   margin-block-start: var(--space-1);
+}
+
+.prose li::marker {
+  color: var(--color-text-muted);
 }

@@ -59,7 +59,6 @@ function footer() {
     <div><p class="footer-title">Pages</p><ul class="footer-links">
       <li><a href="/">Home</a></li>
       <li><a href="/privacy/">Privacy and data handling</a></li>
-      <li><a href="${SITE.repo}" rel="noopener">Source code on GitHub</a></li>
     </ul></div>
     <div><p class="footer-title">Documentation</p><ul class="footer-links">
       <li><a href="/docs/">API documentation</a></li>
@@ -69,7 +68,7 @@ function footer() {
     </ul></div>
   </nav>
   <div class="footer-bottom">
-    <p>&copy; ${new Date().getFullYear()} ${esc(SITE.name)}. Released under the <a href="${SITE.repo}/blob/main/LICENSE" rel="noopener">MIT License</a>. Results reflect what public services return when you check.</p>
+    <p>&copy; ${new Date().getFullYear()} ${esc(SITE.name)}. Results reflect what public services return when you check.</p>
     <p>Icons: <a href="https://fontawesome.com/license/free" rel="noopener">Font Awesome Free</a> (CC BY 4.0). Typeface: <a href="https://rsms.me/inter/" rel="noopener">Inter</a> (SIL OFL 1.1).</p>
   </div>
 </div></div></footer>`;
@@ -245,11 +244,11 @@ ${apiNote}    </section>
       <h2 id="limits-h">Limitations</h2>
       <ul>${notes.limits.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
     </section>
-    <section class="content-box span-full" aria-labelledby="related-h">
+    <aside class="content-box span-full" aria-labelledby="related-h">
       <h2 id="related-h" class="section-title">Related tools</h2>
       <ul class="tool-grid">${related}</ul>
       <p class="section-footer"><a href="${hubUrl(category)}">Back to all ${esc(category.title)}</a></p>
-    </section>
+    </aside>
   </div>
 </main>
 ${footer()}`;
@@ -366,14 +365,14 @@ const codeExample = (text, label) => `<div class="code-example"><pre class="code
 function endpointDoc(a) {
   const tool = toolById(a.tool);
   const params = table(['Parameter', 'Required', 'Description', 'Values'], a.params.map((p) => [`<code>${esc(p.name)}</code>`, p.required ? 'Yes' : 'No', esc(p.description), p.enum ? `${p.enum.map((v) => `<code>${esc(v)}</code>`).join(', ')}${p.default ? `<br>Default: <code>${esc(p.default)}</code>` : ''}` : (p.example ? `Example: <code>${esc(p.example)}</code>` : '')]));
-  return `<section class="content-box doc-entry" aria-labelledby="${a.id}-h" id="${a.id}">
+  return `<article class="content-box doc-entry" aria-labelledby="${a.id}-h" id="${a.id}">
     <h3 id="${a.id}-h"><code>GET ${esc(a.path)}</code></h3>
     <p>${esc(a.summary)}. ${esc(a.description)} Used by the <a href="${toolUrl(tool)}">${esc(tool.title)}</a>.</p>
     ${params}
     <p>Example:</p>
     ${codeExample(a.example, `${a.path} example`)}
     <p>Rate limit: ${a.limit} requests per minute per client (best effort). ${a.cacheSeconds ? `Responses may be cached for ${a.cacheSeconds} s.` : 'Responses are not cached.'}</p>
-  </section>`;
+  </article>`;
 }
 
 export function renderDocs(siteUrl) {
@@ -480,7 +479,6 @@ export function renderPrivacy(siteUrl) {
     <ul>
       <li>Do not enter secrets in URLs. A URL you check is sent to its server, including any query string.</li>
       <li>"Your own IP" in the IP tool uses the address Cloudflare sees for your connection. City and region come from Cloudflare's request metadata and appear only for your own address.</li>
-      <li>Security issues can be reported privately through GitHub Security Advisories on the <a href="${SITE.repo}" rel="noopener">project repository</a>.</li>
     </ul>
     <p>Back to the <a href="/docs/">API documentation</a> or <a href="/">all tools</a>.</p>
   </section>
@@ -523,7 +521,6 @@ export function renderLlms(siteUrl) {
 > ${SITE.description} Every result comes from a live query to a public DNS resolver, RDAP registry or the target server. Nothing is simulated. This file is generated from the site's source at build time.
 
 Site: ${siteUrl}/
-Source code: ${SITE.repo}
 
 ## Tools
 

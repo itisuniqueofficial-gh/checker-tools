@@ -51,6 +51,8 @@
   --line-height-base: 1.6;
   --letter-spacing-tight: -0.015em;
   --letter-spacing-wide: 0.05em;
+  --heading-gap: var(--space-3);
+  --paragraph-gap: var(--space-3);
 
   /* spacing: 4, 8, 12, 16, 24, 32px. The only values allowed for margin, padding and gap. */
   --space-1: 0.25rem;

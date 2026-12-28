@@ -9,28 +9,18 @@ import { ROUTES } from './helpers.js';
 import { TOOLS } from '../../src/catalog/index.js';
 
 const WIDTHS = [320, 375, 768, 1024, 1440, 1920];
-const LONG_URL = `https://${'very-long-subdomain-name.'.repeat(4)}example.com/${'path/segment-without-breaks-'.repeat(6)}?query=${'x'.repeat(120)}`;
-const HASH = 'a3f5c9d1e7b2'.repeat(11);
-const JSON_TEXT = JSON.stringify({ deeply: { nested: { array: Array.from({ length: 6 }, (_, i) => ({ id: i, url: LONG_URL, hash: HASH })) } } }, null, 2);
+import { LONG_URL, HASH, LONG_REPORT } from './fixtures.js';
 
-const LONG_REPORT = {
-  ok: true, tool: 'fixture', status: 'warn', target: LONG_URL, checkedAt: new Date().toISOString(), durationMs: 1234, vantage: 'Cloudflare TEST', subrequests: 3,
-  headline: `Fixture result for overflow testing with a long target ${LONG_URL}`,
-  findings: [
-    { severity: 'high', title: `A finding whose title contains an unbreakable token ${HASH}`, evidence: `Header: content-security-policy: default-src 'self' ${LONG_URL} ${LONG_URL}`, remediation: `Change ${LONG_URL} to something shorter.` },
-    { severity: 'info', title: 'Second finding', evidence: HASH },
-  ],
-  sections: [
-    { type: 'kv', title: 'Key values', rows: [['Final URL', LONG_URL, true], ['SHA-512', HASH, true], ['TXT record', `v=spf1 ${'include:_spf.very-long-provider-name.example '.repeat(8)}-all`, true]] },
-    { type: 'table', title: 'Wide table', columns: ['#', 'Status', 'URL', 'Header value', 'Record', 'Time'].map((label, i) => ({ key: `c${i}`, label, mono: i > 1 })), rows: Array.from({ length: 4 }, (_, r) => ({ c0: r + 1, c1: { text: '301', kind: 'warn' }, c2: LONG_URL, c3: `max-age=31536000; includeSubDomains; preload; ${HASH}`, c4: `${HASH}.ip6.arpa`, c5: '12 ms' })) },
-    { type: 'list', title: 'List', items: [LONG_URL, HASH] },
-    { type: 'code', title: 'JSON', text: JSON_TEXT },
-    { type: 'text', title: 'Text', text: `${HASH}${HASH}` },
-    { type: 'serp', title: 'Preview', url: LONG_URL, title_text: HASH, description: LONG_URL },
-  ],
-  providers: [{ name: 'Fixture provider', status: 'ok', note: LONG_URL }],
-  unavailable: [{ what: 'Something', reason: LONG_URL }],
-  notes: [`Note with ${LONG_URL}`],
+// Visible elements whose box crosses the viewport's left or right edge, ignoring content inside its own scroll box
+// (code blocks and wide tables may scroll internally) and visually hidden helpers.
+const outsideViewport = () => {
+  const vw = document.documentElement.clientWidth;
+  const scrolls = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') return true; } return false; };
+  return [...document.body.querySelectorAll('*')].filter((el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || el.closest('.sr-only, .sprite, [hidden], .skip-link')) return false;
+    return (r.left < -1 || r.right > vw + 1) && !scrolls(el);
+  }).slice(0, 5).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} outside the viewport`);
 };
 
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -41,10 +31,17 @@ test.describe('no horizontal page scroll on any page', () => {
       test.setTimeout(ROUTES.length * 2000);
       await page.setViewportSize({ width: w, height: 900 });
       const bad = [];
+      let current = '';
+      page.on('console', (m) => { if (m.type() === 'error') bad.push(`${current}: console error ${m.text()}`); });
+      page.on('pageerror', (e) => bad.push(`${current}: page error ${e.message}`));
+      page.on('requestfailed', (r) => bad.push(`${current}: failed request ${r.url()}`));
+      page.on('response', (r) => { if (r.status() >= 400) bad.push(`${current}: HTTP ${r.status()} ${r.url()}`); });
       for (const route of ROUTES) {
+        current = route;
         await page.goto(route);
         const o = await overflow(page);
         if (o > 0) bad.push(`${route} (+${o}px)`);
+        bad.push(...(await page.evaluate(outsideViewport)).map((e) => `${route}: ${e}`));
       }
       expect(bad).toEqual([]);
     });
