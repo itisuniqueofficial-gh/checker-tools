@@ -132,6 +132,7 @@ CI (`.github/workflows`): `ci.yml` (verify, integration, e2e), `security.yml` (n
 2. Push to `main` (preferably through a pull request). Cloudflare Pages builds automatically.
 3. Confirm the deployment: Pages dashboard or `GET /accounts/{id}/pages/projects/checker-tools/deployments` shows the new commit with `deploy: success`.
 4. Smoke test production: every tool page, `/api/dns`, a blocked SSRF URL, canonical URLs, `/llms.txt`, `/sitemap.xml`.
+4a. Verify headers on the live site with `node scripts/verify-headers.js https://checker.itisuniqueofficial.com`. Wait about a minute after the deployment reports success: assets and pages propagate separately and an early run can see a mixed old/new state (observed: an old page next to a 404 font). Unhashed files (`robots.txt`, `og-image.png`, `favicon.svg`) can keep old headers in the edge cache for up to the zone's 4 h Browser Cache TTL; they now send an explicit 1 h `Cache-Control`, and a stale copy can be purged by URL (`POST /zones/{id}/purge_cache` with `files`). `headers-live.yml` repeats the check daily.
 5. Custom domain `checker.itisuniqueofficial.com` is a proxied CNAME to `checker-tools.pages.dev`.
 
 ## 16. Git, release and documentation
