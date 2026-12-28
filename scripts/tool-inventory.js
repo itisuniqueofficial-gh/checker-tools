@@ -22,7 +22,7 @@ const testsFor = (t) => {
   }
   return [...hits].sort();
 };
-const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+const cell = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' '); // Markdown table cell: escape backslashes first, then pipes
 const inputs = (t) => t.fields.map((f) => `${f.name}${f.required ? '*' : ''}${f.kind ? ` (${f.kind})` : f.type && f.type !== 'text' ? ` (${f.type})` : ''}`).join(', ');
 const frontend = (t) => (t.mode === 'legacy' ? `src/tools/${t.id}/index.js` : `src/tools/generic.js${t.mode === 'client' ? ` + src/client-tools/${t.id}.js` : ''}`);
 const backend = (t) => {
