@@ -80,6 +80,7 @@ test.describe('every tool page: long result and error state fit at 320px and 144
           await page.waitForFunction(() => ['result', 'error'].includes(document.getElementById('results').dataset.state), null, { timeout: 15000 });
           const o = await overflow(page);
           if (o > 0) bad.push(`${tool.path} ${mode} (+${o}px)`);
+          if (mode === 'error' && !(await page.locator('#results .alert-next').isVisible())) bad.push(`${tool.path}: error state has no next step`);
         }
       }
       expect(bad).toEqual([]);
@@ -119,7 +120,7 @@ test.describe('controls meet the redesign minimums', () => {
     });
   }
 
-  test('flat style: no shadows, gradients or radius above 4px anywhere', async ({ page }) => {
+  test('flat style: no shadows, gradients or radius above 6px, and links are not underlined at rest', async ({ page }) => {
     const bad = [];
     for (const path of ['/', '/tools/', '/dns-network-tools/', '/redirect-checker/', '/docs/', '/privacy/']) {
       await page.goto(path);
@@ -128,10 +129,60 @@ test.describe('controls meet the redesign minimums', () => {
         const out = [];
         if (s.boxShadow !== 'none') out.push(`shadow on ${el.tagName}.${el.className}`);
         if (/gradient/.test(s.backgroundImage)) out.push(`gradient on ${el.tagName}.${el.className}`);
-        if (['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius'].some((k) => parseFloat(s[k]) > 4)) out.push(`radius ${s.borderRadius} on ${el.tagName}.${el.className}`);
+        if (['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius'].some((k) => parseFloat(s[k]) > 6)) out.push(`radius ${s.borderRadius} on ${el.tagName}.${el.className}`);
+        if (el.tagName === 'A' && s.textDecorationLine !== 'none') out.push(`underlined link ${el.getAttribute('href')}`);
         return out.map((o) => `${location.pathname}: ${o}`);
       })));
     }
     expect([...new Set(bad)]).toEqual([]);
+  });
+});
+
+test.describe('shared design system on every page', () => {
+  test('every sitemap page uses the one stylesheet, the shared header/footer and boxed content', async ({ page }) => {
+    test.setTimeout(ROUTES.length * 2000);
+    const bad = [];
+    for (const route of ROUTES) {
+      await page.goto(route);
+      const info = await page.evaluate(() => ({
+        sheets: [...document.styleSheets].filter((s) => s.href).map((s) => new URL(s.href).pathname.replace(/^\/assets\/[^/]+/, '')),
+        inline: document.querySelectorAll('[style]').length + document.querySelectorAll('body style, head style').length,
+        header: Boolean(document.querySelector('body > header.site-header')),
+        footer: Boolean(document.querySelector('body > footer.site-footer')),
+        boxes: document.querySelectorAll('main .box, main .tool-card, main .result-block').length,
+        boxRadius: [...document.querySelectorAll('main .box')].map((b) => getComputedStyle(b).borderTopLeftRadius),
+      }));
+      if (JSON.stringify(info.sheets) !== '["/css/main.css"]') bad.push(`${route}: stylesheets ${info.sheets}`);
+      if (info.inline) bad.push(`${route}: ${info.inline} inline styles`);
+      if (!info.header || !info.footer) bad.push(`${route}: missing shared header or footer`);
+      if (route !== '/404.html' && !info.boxes) bad.push(`${route}: no boxed content`);
+      if (info.boxRadius.some((r) => r !== '6px')) bad.push(`${route}: box radius ${info.boxRadius}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  test('home page search filters tools, shows a count and an empty state', async ({ page }) => {
+    await page.goto('/');
+    const visible = () => page.locator('.tool-grid li[data-search]:visible').count();
+    const all = await visible();
+    await page.fill('#tool-filter', 'dnssec');
+    await expect(page.locator('#tool-filter-status')).toContainText(/2 of \d+ tools match/);
+    expect(await visible()).toBe(2);
+    await page.fill('#tool-filter', 'zzzz-no-such-tool');
+    await expect(page.locator('#tool-filter-empty')).toBeVisible();
+    await page.fill('#tool-filter', '');
+    expect(await visible()).toBe(all);
+  });
+
+  test('API docs code examples have working copy buttons', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.addInitScript(() => { window.__copied = []; const w = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = async (t) => { window.__copied.push(t); return w(t); }; });
+    await page.goto('/docs/');
+    const btn = page.locator('button[data-copy]').first();
+    await expect(btn).toBeVisible();
+    const expected = await btn.getAttribute('data-copy');
+    await btn.click();
+    await expect.poll(() => page.evaluate(() => window.__copied[0])).toBe(expected);
+    await expect(page.locator('#announcer')).toContainText('Example copied');
   });
 });

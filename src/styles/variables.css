@@ -1,26 +1,25 @@
 /*
- * Design tokens: the only place where colours, spacing, type sizes, borders, radius and layers are defined.
- * Every other stylesheet uses these custom properties (stylelint enforces it, see .stylelintrc.json).
- *
- * Breakpoints (media queries cannot read custom properties, so they are literal in responsive.css):
- *   sm 40rem (640px, 2-column grids) · md 48rem (768px, tablet gutter, inline forms)
- *   lg 64rem (1024px, desktop gutter, 3 columns, dropdown menu) · xl 90rem (1440px, 4 columns)
+ * Design tokens: the only place where colours, spacing, type, borders, radius, control sizes, motion and layers are
+ * defined. Every other stylesheet uses these custom properties (stylelint enforces it, see .stylelintrc.json).
  */
 :root {
-  /* colour: white page, dark text, one accent. Text pairs are >= 4.5:1, control borders >= 3:1. */
-  --color-bg: #fff;
-  --color-surface: #f5f6f8;
+  /* colour: light neutral page, white boxes, dark text, one accent. Text pairs are >= 4.5:1, control borders >= 3:1.
+     The accent is also >= 3:1 against body text, so links stay distinguishable without an underline. */
+  --color-bg: #f4f5f7;
+  --color-surface: #fff;
+  --color-surface-muted: #f1f3f5;
   --color-text: #111827;
   --color-text-muted: #4b5563;
-  --color-border: #dfe2e7;
+  --color-border: #dde1e6;
   --color-border-strong: #6b7280;
-  --color-accent: #1d4ed8;
-  --color-accent-hover: #1e3a8a;
-  --color-accent-soft: #eff4ff;
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-accent-soft: #eef3fe;
   --color-on-accent: #fff;
-  --color-focus: #1d4ed8;
+  --color-secondary: #374151;
+  --color-focus: #2563eb;
 
-  /* status colours: text >= 4.5:1 on its own background, never the only signal (badges carry text) */
+  /* status colours: never the only signal, badges and alerts always carry text */
   --color-success: #166534;
   --color-success-bg: #f0fdf4;
   --color-success-border: #86efac;
@@ -30,8 +29,8 @@
   --color-danger: #b91c1c;
   --color-danger-bg: #fef2f2;
   --color-danger-border: #fca5a5;
-  --color-info-bg: #eff4ff;
-  --color-info-border: #93b4fd;
+  --color-info-bg: #eef3fe;
+  --color-info-border: #a9c1fb;
   --color-toast-bg: #111827;
   --color-toast-text: #fff;
 
@@ -42,7 +41,7 @@
   --font-size-base: 1rem;
   --font-size-lg: 1.125rem;
   --font-size-xl: 1.25rem;
-  --font-size-title: clamp(1.75rem, 1.5rem + 1.25vw, 2.25rem);
+  --font-size-title: clamp(1.5rem, 1.3rem + 1vw, 2rem);
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -50,30 +49,43 @@
   --line-height-tight: 1.2;
   --line-height-snug: 1.35;
   --line-height-base: 1.6;
-  --letter-spacing-tight: -0.02em;
+  --letter-spacing-tight: -0.015em;
   --letter-spacing-wide: 0.05em;
 
-  /* spacing: 4, 8, 12, 16, 24, 32, 48px. The only values allowed for margin, padding and gap. */
+  /* spacing: 4, 8, 12, 16, 24, 32px. The only values allowed for margin, padding and gap. */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
-  --space-12: 3rem;
 
-  /* layout: full width with a side gutter of 16px (mobile), 24px (tablet) and 32px (desktop) */
+  /* layout: fluid, full width. Gutter 16px (mobile), 24px (tablet), 32px (desktop); box padding 16px then 24px. */
   --gutter: var(--space-4);
+  --box-padding: var(--space-4);
   --measure: 75ch;
+  --card-min: 17rem;
+
+  /* breakpoints, for reference (media queries cannot read custom properties; responsive.css uses these literals) */
+  --bp-sm: 40rem;
+  --bp-md: 48rem;
+  --bp-lg: 64rem;
+
+  /* controls */
   --control-height: 2.75rem;
+  --button-padding-inline: var(--space-4);
 
   /* borders and shape */
   --border-width: 1px;
   --border: var(--border-width) solid var(--color-border);
   --border-strong: var(--border-width) solid var(--color-border-strong);
-  --radius: 4px;
+  --radius-box: 6px;
+  --radius-control: 4px;
   --focus-width: 3px;
   --focus-offset: 2px;
+
+  /* motion: colour changes only */
+  --duration-fast: 150ms;
 
   /* layers */
   --z-dropdown: 40;

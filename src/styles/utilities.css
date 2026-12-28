@@ -13,6 +13,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none;
+  }
+
   .loading-bar::before {
     animation: none;
   }
@@ -23,6 +27,7 @@
   .badge,
   .alert,
   .state,
+  .box,
   .tool-card a,
   .result-block {
     border: var(--border-width) solid CanvasText;

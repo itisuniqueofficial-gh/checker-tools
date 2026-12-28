@@ -95,7 +95,7 @@ async function run() {
     announce(`${report.headline}`);
   } catch (err) {
     if (err?.name === 'AbortError') setState('empty', emptyState('Request cancelled.'));
-    else if (err instanceof AppError) setState('error', errorState(err.status === 429 ? 'Rate limit reached' : 'The check could not be completed', err.message, err.code));
+    else if (err instanceof AppError) setState('error', errorState(err.status === 429 ? 'Rate limit reached' : 'The check could not be completed', err.message, err.code, err.status));
     else { console.error(err); setState('error', errorState('Unexpected error', 'Something went wrong while running or showing the result.')); }
   } finally {
     controller = null;

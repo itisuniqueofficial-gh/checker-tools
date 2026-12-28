@@ -56,3 +56,7 @@ Audit of the stylesheet at commit `56e6da5` (81 tools, 92 pages), before the fla
 | 7 | Container capped at 75/80rem; paragraphs up to 56rem | Full-width layout with a 16/24/32px gutter; paragraphs capped at 75ch |
 | 8 | Hub pages put help text before the tool list; tool pages showed related links in a narrow side column | Same order everywhere: title, description, input, result, help text, related tools |
 | 9 | Served CSS carried comments (29.9 KB, close to the 30 KB budget) | The build strips comments from the served file: 23.5 KB |
+
+## Boxed redesign
+
+Second pass on the flat design, following a full brief: light neutral page with white 6px-radius boxes (16px padding on phones, 24px from 768px), spacing scale capped at 32px, links without underlines (accent `#2563eb` is 5.2:1 on white and 3.4:1 against body text, so `link-in-text-block` still passes), colour-only transitions at 150ms, a search on the home page (the existing `/tools/` filter, reused), category cards with tool counts, category jump links on `/tools/`, About and Limitations as separate boxes on every tool page, boxed API documentation with an "On this page" box, endpoint boxes in a grid and copy buttons on code examples, privacy sections as three boxes, error states that add what to do next, copy buttons on code sections of results, a Clipboard API fallback, incremental rendering of very large tables, and an SEO snapshot check that proves titles, descriptions, canonicals, robots, OG/Twitter, JSON-LD and internal link destinations of all 92 pages are unchanged.

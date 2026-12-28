@@ -1,4 +1,4 @@
-/* Shared components: icons, buttons, badges, alerts, loading/empty states, tool cards, toasts, skip link. */
+/* Shared components: icons, buttons, badges, alerts, loading/empty states, cards, search, toasts, skip link. */
 .icon {
   display: inline-block;
   flex: none;
@@ -15,26 +15,31 @@
   overflow: hidden;
 }
 
-/* Buttons: every button is at least 44px tall */
+/* Buttons: one primary action per form; secondary buttons are outlined. Every button is at least 44px tall. */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--control-height);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--button-padding-inline);
   color: var(--color-text);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
-  text-decoration: none;
-  background: var(--color-bg);
+  background: var(--color-surface);
   border: var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
+  transition: color var(--duration-fast), background-color var(--duration-fast), border-color var(--duration-fast);
 }
 
 .btn:hover {
   color: var(--color-text);
-  background: var(--color-surface);
+  text-decoration: none;
+  background: var(--color-surface-muted);
+}
+
+.btn:active {
+  background: var(--color-border);
 }
 
 .btn-primary {
@@ -43,7 +48,8 @@
   border-color: var(--color-accent);
 }
 
-.btn-primary:hover {
+.btn-primary:hover,
+.btn-primary:active {
   color: var(--color-on-accent);
   background: var(--color-accent-hover);
   border-color: var(--color-accent-hover);
@@ -58,16 +64,17 @@
   min-height: var(--control-height);
   padding: 0 var(--space-1);
   color: var(--color-accent);
-  text-decoration: underline;
+  font-weight: var(--font-weight-medium);
   background: none;
   border: 0;
 }
 
 .link-button:hover {
   color: var(--color-accent-hover);
+  text-decoration: underline;
 }
 
-/* Badges always carry text; colour is a secondary signal */
+/* Badges (status indicators) always carry text; colour is a secondary signal */
 .badge {
   display: inline-block;
   padding: 0 var(--space-2);
@@ -76,9 +83,9 @@
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-base);
   white-space: nowrap;
-  background: var(--color-surface);
+  background: var(--color-surface-muted);
   border: var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
 }
 
 .badge-success {
@@ -108,7 +115,7 @@
   color: var(--color-text);
   background: var(--color-info-bg);
   border: var(--border-width) solid var(--color-info-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-box);
 }
 
 .alert > .icon {
@@ -144,22 +151,28 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* Loading and empty states */
+.alert-next {
+  color: var(--color-text);
+}
+
+/* Loading and empty states share the box shape so switching between them does not shift the layout */
 .state {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-6) var(--space-4);
+  min-height: 5rem;
+  padding: var(--space-4) var(--box-padding);
   color: var(--color-text-muted);
+  background: var(--color-surface);
   border: var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-box);
 }
 
 /* indeterminate progress bar: functional, not decorative, and stopped for reduced motion */
 .loading-bar {
   position: relative;
   flex: none;
-  width: var(--space-12);
+  width: var(--space-8);
   height: var(--space-1);
   overflow: hidden;
   background: var(--color-border);
@@ -180,10 +193,43 @@
   }
 }
 
-/* Tool list: one card component for home, category hubs, the tools index and related tools */
+/* Search: a labelled search field with a live result count and an empty state */
+.search-box {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.search-box .input {
+  max-width: 48rem;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border);
+  border-radius: var(--radius-control);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast);
+}
+
+.chip:hover {
+  text-decoration: none;
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+/* Cards: the one list component for tools and categories (home, hubs, tools index, related tools) */
 .tool-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--card-min)), 1fr));
   gap: var(--space-3);
   list-style: none;
 }
@@ -196,17 +242,21 @@
   height: 100%;
   padding: var(--space-4);
   color: inherit;
-  text-decoration: none;
+  font-weight: var(--font-weight-regular);
+  background: var(--color-surface);
   border: var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-box);
+  transition: border-color var(--duration-fast), background-color var(--duration-fast);
 }
 
 .tool-card a:hover {
+  text-decoration: none;
+  background: var(--color-accent-soft);
   border-color: var(--color-accent);
 }
 
 .tool-card .icon {
-  grid-row: span 2;
+  grid-row: span 3;
   margin-block-start: var(--space-1);
   color: var(--color-accent);
 }
@@ -218,6 +268,11 @@
 .tool-card p {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+}
+
+.tool-card .card-meta {
+  color: var(--color-secondary);
+  font-weight: var(--font-weight-medium);
 }
 
 /* Toasts */
@@ -236,7 +291,7 @@
   color: var(--color-toast-text);
   font-size: var(--font-size-sm);
   background: var(--color-toast-bg);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
 }
 
 .toast-error {
@@ -249,9 +304,9 @@
   left: var(--space-2);
   z-index: var(--z-skip);
   padding: var(--space-2) var(--space-3);
-  background: var(--color-bg);
+  background: var(--color-surface);
   border: var(--border-width) solid var(--color-accent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
 }
 
 .skip-link:focus {

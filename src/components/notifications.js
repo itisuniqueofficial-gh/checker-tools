@@ -20,11 +20,25 @@ export function notify(message, kind = 'info', ms = 3500) {
   announce(message);
 }
 
+/** Older browsers and non-secure contexts have no async Clipboard API; a temporary textarea and execCommand still work there. */
+function legacyCopy(text) {
+  const area = h('textarea', { readonly: true, class: 'sr-only', 'aria-hidden': 'true', tabindex: '-1' });
+  area.value = text;
+  document.body.append(area);
+  area.select();
+  let ok;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  area.remove();
+  return ok;
+}
+
 export async function copyText(text, label = 'Copied to clipboard') {
   try {
+    if (!navigator.clipboard?.writeText) throw new Error('no clipboard API');
     await navigator.clipboard.writeText(text);
     notify(label);
   } catch {
-    notify('Copy is not available in this browser context.', 'error');
+    if (legacyCopy(text)) notify(label);
+    else notify('Copy failed: this browser blocked clipboard access. Select the text and copy it manually.', 'error');
   }
 }

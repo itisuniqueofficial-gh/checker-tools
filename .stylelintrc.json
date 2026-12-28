@@ -1,23 +1,68 @@
 {
-  "extends": ["stylelint-config-recommended"],
+  "extends": [
+    "stylelint-config-recommended"
+  ],
   "rules": {
     "declaration-no-important": true,
     "selector-max-id": 0,
     "color-no-hex": true,
     "color-named": "never",
-    "property-disallowed-list": ["box-shadow", "text-shadow", "transition", "backdrop-filter", "filter"],
-    "function-disallowed-list": ["linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "rgb", "rgba", "hsl", "hsla"],
+    "property-disallowed-list": [
+      "box-shadow",
+      "text-shadow",
+      "backdrop-filter",
+      "filter",
+      "transition-property",
+      "transition-duration",
+      "transition-timing-function",
+      "transition-delay"
+    ],
+    "function-disallowed-list": [
+      "linear-gradient",
+      "radial-gradient",
+      "conic-gradient",
+      "repeating-linear-gradient",
+      "repeating-radial-gradient",
+      "rgb",
+      "rgba",
+      "hsl",
+      "hsla"
+    ],
     "declaration-property-value-allowed-list": {
-      "/^(margin|padding)(-.+)?$/": ["/^(0|auto|var\\(--(space-(1|2|3|4|6|8|12)|gutter)\\))( (0|auto|var\\(--(space-(1|2|3|4|6|8|12)|gutter)\\)))*$/"],
-      "/^(gap|row-gap|column-gap)$/": ["/^(0|var\\(--space-(1|2|3|4|6|8|12)\\))( (0|var\\(--space-(1|2|3|4|6|8|12)\\)))?$/"],
-      "/^border(-.+)?-radius$/": ["0", "var(--radius)"],
-      "font-size": ["/^var\\(--font-size-[a-z]+\\)$/", "/^[0-9.]+em$/"]
+      "/^(margin|padding)(-.+)?$/": [
+        "/^(0|auto|var\\(--(space-(1|2|3|4|6|8)|gutter|box-padding|button-padding-inline)\\))( (0|auto|var\\(--(space-(1|2|3|4|6|8)|gutter|box-padding|button-padding-inline)\\)))*$/"
+      ],
+      "/^(gap|row-gap|column-gap)$/": [
+        "/^(0|var\\(--space-(1|2|3|4|6|8)\\))( (0|var\\(--space-(1|2|3|4|6|8)\\)))?$/"
+      ],
+      "/^border(-.+)?-radius$/": [
+        "0",
+        "var(--radius-box)",
+        "var(--radius-control)"
+      ],
+      "font-size": [
+        "/^var\\(--font-size-[a-z]+\\)$/",
+        "/^[0-9.]+em$/"
+      ],
+      "transition": [
+        "none",
+        "/^(color|background-color|border-color) var\\(--duration-fast\\)(, (color|background-color|border-color) var\\(--duration-fast\\))*$/"
+      ],
+      "animation": [
+        "none",
+        "loading 0.9s ease-in-out infinite alternate"
+      ]
     }
   },
   "overrides": [
     {
-      "files": ["src/styles/variables.css"],
-      "rules": { "color-no-hex": null, "declaration-property-value-allowed-list": null }
+      "files": [
+        "src/styles/variables.css"
+      ],
+      "rules": {
+        "color-no-hex": null,
+        "declaration-property-value-allowed-list": null
+      }
     }
   ]
 }

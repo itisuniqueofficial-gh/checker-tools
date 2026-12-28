@@ -42,7 +42,7 @@ h1,
 
 .page-title .icon {
   color: var(--color-accent);
-  font-size: 0.8em;
+  font-size: 0.85em;
 }
 
 h2,
@@ -66,13 +66,25 @@ p:last-child {
   margin-block-end: 0;
 }
 
+/* Links: accent colour and medium weight instead of an underline (the accent is >= 3:1 against body text);
+   hover adds the underline, focus shows the focus ring. */
 a {
   color: var(--color-accent);
-  text-underline-offset: 0.2em;
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  transition: color var(--duration-fast);
 }
 
 a:hover {
   color: var(--color-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (forced-colors: active) {
+  a {
+    text-decoration: underline;
+  }
 }
 
 code {
@@ -80,31 +92,30 @@ code {
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
-  background: var(--color-surface);
-  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-control);
 }
 
 .text-muted {
   color: var(--color-text-muted);
 }
 
-/* Long-form text keeps a readable line length (about 75 characters). */
-.page-description,
-.prose {
-  max-width: var(--measure);
-}
-
 .page-description {
-  color: var(--color-text-muted);
+  max-width: var(--measure);
   font-size: var(--font-size-lg);
 }
 
+/* Long-form text inside boxes */
 .prose > * + * {
   margin-block-start: var(--space-3);
 }
 
 .prose > :is(h2, h3) {
   margin-block-start: var(--space-6);
+}
+
+.prose > :first-child {
+  margin-block-start: 0;
 }
 
 .prose ul,

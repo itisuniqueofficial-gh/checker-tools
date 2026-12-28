@@ -31,7 +31,8 @@
   font-size: var(--font-size-base);
   background: var(--color-bg);
   border: var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
+  transition: border-color var(--duration-fast), background-color var(--duration-fast);
 }
 
 .input::placeholder {
@@ -98,7 +99,3 @@
   flex: 1 1 auto;
 }
 
-/* the tools index filter is a single labelled search field */
-.tool-filter {
-  max-width: 40rem;
-}

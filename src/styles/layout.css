@@ -1,4 +1,4 @@
-/* Page skeleton: full-width container with a responsive gutter; header, main and footer; sections separated by a border. */
+/* Page skeleton: fluid full-width container, page header, stacked page sections, content boxes, grids and footer. */
 .container {
   width: 100%;
   padding-inline: var(--gutter);
@@ -7,47 +7,63 @@
 .page {
   flex: 1;
   min-width: 0;
-  padding-block: var(--space-6) var(--space-12);
+  padding-block: var(--space-6) var(--space-8);
 }
 
 .page:focus {
   outline: none;
 }
 
+/* every direct child of main is separated by the same gap */
+.page > * + * {
+  margin-block-start: var(--space-6);
+}
+
 .page-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  padding-block-end: var(--space-6);
-  margin-block-end: var(--space-6);
-  border-block-end: var(--border);
+  gap: var(--space-2);
 }
 
-.page-section {
-  padding-block-start: var(--space-8);
-  margin-block-start: var(--space-8);
-  border-block-start: var(--border);
-}
-
-.page-header + .page-section {
-  padding-block-start: 0;
-  border-block-start: 0;
+/* Content box: the one bordered white container used for forms, results, help text and documentation. */
+.box {
+  min-width: 0;
+  padding: var(--box-padding);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-box);
 }
 
 .section-title {
-  margin-block-end: var(--space-4);
+  margin-block-end: var(--space-3);
 }
 
 .section-intro {
-  max-width: var(--measure);
   margin-block-end: var(--space-4);
   color: var(--color-text-muted);
+}
+
+.section-footer {
+  margin-block-start: var(--space-4);
+}
+
+/* Grid of independent boxes that fills the width: 1 column on phones, more as space allows. */
+.box-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.box-grid > .span-full {
+  grid-column: 1 / -1;
 }
 
 /* Footer */
 .site-footer {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  background: var(--color-surface);
   border-block-start: var(--border);
 }
 
@@ -73,20 +89,18 @@
 .footer-links a {
   display: inline-block;
   padding-block: var(--space-1);
-  color: var(--color-text-muted);
+  color: var(--color-secondary);
 }
 
 .footer-links a:hover {
   color: var(--color-accent);
 }
 
+/* footer-bottom text is body colour so its inline links (accent) stay >= 3:1 against it */
 .footer-bottom {
   display: grid;
   gap: var(--space-2);
   padding-block: var(--space-4);
+  color: var(--color-text);
   border-block-start: var(--border);
-}
-
-.section-footer {
-  margin-block-start: var(--space-4);
 }

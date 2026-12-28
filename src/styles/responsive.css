@@ -1,13 +1,9 @@
 /*
- * Every min-width media query lives here (mobile first; base styles describe 320px).
- * sm 40rem: 2-column tool grid · md 48rem: tablet gutter, inline forms · lg 64rem: desktop gutter, 3 columns,
- * dropdown menu · xl 90rem: 4 columns.
+ * Every min-width media query lives here (mobile first; base styles describe 320px). The values match the
+ * --bp-* tokens: sm 40rem (640px), md 48rem (768px, tablet gutter and box padding, inline forms),
+ * lg 64rem (1024px, desktop gutter, dropdown menu). Grids use auto-fit, so they need no breakpoints.
  */
 @media (min-width: 40rem) {
-  .tool-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .header-link {
     display: inline-flex;
   }
@@ -22,10 +18,7 @@
 @media (min-width: 48rem) {
   :root {
     --gutter: var(--space-6);
-  }
-
-  .tool-panel {
-    padding: var(--space-6);
+    --box-padding: var(--space-6);
   }
 
   .tool-form {
@@ -67,10 +60,6 @@
     --gutter: var(--space-8);
   }
 
-  .tool-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   /* the menu becomes a dropdown over the content, separated by a border (no shadow) */
   .js .menu-panel {
     position: absolute;
@@ -78,11 +67,5 @@
     top: 100%;
     z-index: var(--z-dropdown);
     border-block-end: var(--border-strong);
-  }
-}
-
-@media (min-width: 90rem) {
-  .tool-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

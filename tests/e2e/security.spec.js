@@ -57,7 +57,7 @@ test.describe('the legitimate application never violates its own policy', () => 
   test('fonts, stylesheet and scripts all load under the policy', async ({ page }) => {
     await recordViolations(page);
     await page.goto('/dns-checker/');
-    const state = await page.evaluate(async () => { await document.fonts.ready; return { font: [...document.fonts].some((f) => f.family.replaceAll('"', '') === 'Inter' && f.status === 'loaded'), sheet: getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() !== '', js: typeof document.querySelector('.menu-toggle')?.click === 'function' }; });
+    const state = await page.evaluate(async () => { await document.fonts.ready; return { font: [...document.fonts].some((f) => f.family.replaceAll('"', '') === 'Inter' && f.status === 'loaded'), sheet: getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim() !== '', js: typeof document.querySelector('.menu-toggle')?.click === 'function' }; });
     expect(state).toEqual({ font: true, sheet: true, js: true });
     expect(await violations(page)).toEqual([]);
   });
