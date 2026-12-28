@@ -41,6 +41,8 @@ jobs:
         run: npm run build
       - name: Cloudflare Pages compatibility checks
         run: npm run check:pages
+      - name: Security headers and CSP (static validation of public/_headers)
+        run: npm run check:headers
       - name: HTML validation
         run: npm run check:html
       - name: CSS validation

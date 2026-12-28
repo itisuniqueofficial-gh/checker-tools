@@ -1,14 +1,11 @@
 // Server-side response helpers, rate limiting and the shared endpoint wrapper.
 import { AppError, errorBody } from './error-handler.js';
 import { LIMITS } from './constants.js';
+import { API_SECURITY_HEADERS } from './security-headers.js';
 
 export const API_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
-  'x-content-type-options': 'nosniff',
-  'x-robots-tag': 'noindex',
-  'referrer-policy': 'no-referrer',
-  'cross-origin-resource-policy': 'same-origin',
-  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+  ...API_SECURITY_HEADERS,
 };
 
 export function jsonResponse(body, { status = 200, cacheSeconds = 0, extra = {} } = {}) {

@@ -131,7 +131,7 @@ Error codes include `INVALID_INPUT`, `URL_BLOCKED`, `HOST_NOT_FOUND`, `UNSUPPORT
 ## Security
 
 - SSRF defence on all outbound HTTP: scheme and port allow-list, credentials rejected, name and IP-literal blocking (loopback, private, link-local incl. `169.254.169.254`, CGNAT, multicast, reserved, IPv4-mapped/NAT64/6to4 IPv6 forms), DNS resolution with every address checked, per-hop redirect revalidation, 10-redirect cap, 8 s timeout, bodies never read, self-requests refused.
-- Strict site CSP (no inline script/style), `nosniff`, frame denial, COOP, minimal Permissions-Policy, HSTS.
+- Strict, hash-based CSP (`default-src 'none'`, no `unsafe-inline`/`unsafe-eval`, no wildcards or `data:`), `nosniff`, frame denial (`frame-ancestors 'none'` plus `X-Frame-Options: DENY`), `Referrer-Policy: same-origin`, a restrictive `Permissions-Policy`, COOP/CORP, HSTS. One module (`src/core/security-headers.js`) defines them for both the static files and the API; `public/_headers` is generated. See AGENTS.md section 5.1. The zone's own header settings (managed security headers, HSTS, minimum TLS) are owned by the account owner and are documented there.
 - API: GET only, same-origin only, input validation, per-IP rate limit, `no-store` on probing endpoints, generic 500 errors.
 - Output is rendered with `textContent`; no `innerHTML`.
 - Residual risk: DNS rebinding between our validation and the runtime's own connection cannot be eliminated in Workers. Mitigations are the all-addresses check and Cloudflare refusing private-range connections.

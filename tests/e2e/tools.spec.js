@@ -7,19 +7,34 @@ test.describe('every tool returns genuine results', () => {
   for (const tc of TOOL_CASES) {
     test(`${tc.path}`, async ({ page }) => {
       const errors = watchConsole(page);
+      await page.addInitScript(() => {
+        window.__copies = [];
+        const original = navigator.clipboard.writeText.bind(navigator.clipboard);
+        navigator.clipboard.writeText = async (text) => {
+          const entry = { text, ok: false };
+          window.__copies.push(entry);
+          try { await original(text); entry.ok = true; } catch (e) { entry.error = `${e.name}: ${e.message}`; throw e; }
+        };
+      });
       await runTool(page, tc);
       await expect(page.locator('#results')).toHaveAttribute('data-state', 'result');
       await expect(page.locator('#results')).toContainText(tc.expect);
       expect(await page.locator('#submit-btn').isDisabled()).toBe(false);
       // share link reproduces the check
       expect(page.url()).toContain('?');
-      // Copy results + copy JSON put real content on the clipboard
+      // Copy results + copy JSON perform a REAL clipboard write (the Permissions-Policy must keep clipboard-write allowed).
+      // navigator.clipboard.readText() is blocked by our Permissions-Policy (clipboard-read=()), so the write is observed through a spy
+      // that still calls the original writeText and records whether it succeeded.
       await page.getByRole('button', { name: 'Copy results' }).click();
-      const text = await page.evaluate(() => navigator.clipboard.readText());
-      expect(text.length).toBeGreaterThan(20);
+      await expect.poll(() => page.evaluate(() => window.__copies?.length)).toBe(1);
+      let copies = await page.evaluate(() => window.__copies);
+      expect(copies[0].ok, `clipboard write rejected: ${copies[0].error}`).toBe(true);
+      expect(copies[0].text.length).toBeGreaterThan(20);
       await page.getByRole('button', { name: 'Copy JSON' }).click();
-      const json = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
-      expect(json.ok).toBe(true);
+      await expect.poll(() => page.evaluate(() => window.__copies?.length)).toBe(2);
+      copies = await page.evaluate(() => window.__copies);
+      expect(copies[1].ok).toBe(true);
+      expect(JSON.parse(copies[1].text).ok).toBe(true);
       await expect(page.locator('#announcer')).toContainText(/Results copied|JSON copied|Results ready/);
       // Clear resets the form and results
       await page.click('#clear-btn');
