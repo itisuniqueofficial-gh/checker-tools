@@ -65,13 +65,13 @@ npm run dev        # build, then wrangler pages dev on http://localhost:8788
    - **Build command:** `npm run build`
    - **Build output directory:** `public`
    - **Node version:** 20 or newer (default is fine; optionally set `NODE_VERSION=22`)
-3. Optional variable `SITE_URL` (for example `https://checker.example.com`) so canonical links, Open Graph URLs and the sitemap use your domain. Also update the `Sitemap:` line in `public/robots.txt`.
+3. The canonical origin defaults to `https://checker.itisuniqueofficial.com` (`SITE.url` in `src/core/constants.js`). To serve under another domain, set the build variable `SITE_URL` and update the `Sitemap:` line in `public/robots.txt`.
 4. Every push to `main` then deploys automatically; pull requests get preview deployments.
 5. Recommended: add a WAF **Rate limiting rule** for `/api/*` (for example 60 requests per minute per IP). The in-code limiter is per isolate and best effort.
 
 `wrangler.toml` supplies `pages_build_output_dir` and `compatibility_date`. No secrets or bindings are used.
 
-> Deployment status: the code is ready for Pages. Whether a Pages project is connected and deploying must be confirmed in your Cloudflare dashboard. This repository does not assert it.
+> Deployment status (checked via the Cloudflare API on 2026-12-28): Pages project `checker-tools` is connected to this repository with Git integration, production branch `main`. The first production deployment of commit `27c531f` succeeded, and `https://checker.itisuniqueofficial.com` is an active custom domain (proxied CNAME to `checker-tools.pages.dev`). Re-check the dashboard for the current state.
 
 ## API
 
@@ -113,7 +113,7 @@ Report vulnerabilities privately through GitHub Security Advisories on this repo
 
 ## Known limitations
 
-- **SSL checker:** Workers `fetch()` cannot expose certificates, so the tool performs its own TLS 1.2 handshake over `cloudflare:sockets` and reads the plaintext Certificate message. It only probes TLS 1.2 (TLS 1.3-only servers cannot be read), does not verify signatures or revocation, and Workers cannot open sockets to Cloudflare's own network, so Cloudflare-proxied sites may fail in production. "Platform trust" comes from a separate HTTPS request by the runtime. This production behaviour was not verified against the deployed edge from this repository.
+- **SSL checker:** Workers `fetch()` cannot expose certificates, so the tool performs its own TLS 1.2 handshake over `cloudflare:sockets` and reads the plaintext Certificate message. It only probes TLS 1.2 (TLS 1.3-only servers cannot be read), does not verify signatures or revocation, and Workers cannot open sockets to Cloudflare's own network, so Cloudflare-proxied sites may fail in production. "Platform trust" comes from a separate HTTPS request by the runtime. On the deployed edge, `github.com` is read correctly, while the Cloudflare-proxied `example.org` fails with `TLS_CONNECT_FAILED` as described.
 - **Propagation** compares public resolvers queried from Cloudflare's network. It is not a geographic measurement and shows no resolver locations.
 - **IP lookup** has no geolocation database. Country is the registration country; city/region exist only for your own connection.
 - **HTTP tools** see what the target returns to an automated client from Cloudflare. Some sites block or vary responses.

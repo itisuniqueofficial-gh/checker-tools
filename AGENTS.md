@@ -71,7 +71,7 @@ Verify at 320, 375, 768, 1024, 1440 and 1920 px: `document.documentElement.scrol
 - Functions and `src/` must not import Node built-ins (enforced by ESLint and `check:pages`). Use Web APIs and `cloudflare:sockets` only in `functions/api/ssl.js`.
 - Do not use `fetch(..., { redirect: 'error' })` (unsupported without a compatibility flag).
 - `public/_routes.json` limits Functions to `/api/*`. `public/_headers` is generated.
-- Settings: build command `npm run build`, output `public`, production branch `main`. No environment variables are required. `SITE_URL` (build time) sets canonical URLs.
+- Settings: build command `npm run build`, output `public`, production branch `main`. No environment variables are required. The canonical origin defaults to `https://checker.itisuniqueofficial.com` (`SITE.url`); `SITE_URL` (build time) overrides it. Production runs at that domain via the Pages project `checker-tools` (Git integration).
 
 ## 9. Testing
 
