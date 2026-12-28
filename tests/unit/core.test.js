@@ -76,3 +76,19 @@ test('every registered tool has an implementation', async () => {
     else assert.equal(typeof HANDLERS[t.id], 'function', t.id);
   }
 });
+
+test('edge-cached API responses are marked as cached with their age, live ones carry generatedAt', async () => {
+  const { createEndpoint, markCached, jsonResponse } = await import('../../src/core/response.js');
+  const live = await createEndpoint(async () => ({ value: 1 }), { name: 'fresh', cacheSeconds: 0 })({ request: new Request('https://x.test/api/fresh', { headers: { 'cf-connecting-ip': '192.0.2.200' } }) });
+  const body = await live.json();
+  assert.ok(Date.parse(body.generatedAt) <= Date.now());
+  assert.equal(body.cache, undefined, 'a live result is never marked cached');
+  const stored = jsonResponse({ ok: true, value: 1, generatedAt: new Date(Date.now() - 12000).toISOString() }, { cacheSeconds: 15 });
+  const hit = await markCached(stored, 15);
+  const hb = await hit.json();
+  assert.equal(hit.headers.get('x-checker-cache'), 'HIT');
+  assert.equal(hb.cache.hit, true);
+  assert.ok(hb.cache.ageSeconds >= 11 && hb.cache.ageSeconds <= 13, `age ${hb.cache.ageSeconds}`);
+  assert.equal(hb.cache.maxAgeSeconds, 15);
+  assert.equal(hb.value, 1);
+});

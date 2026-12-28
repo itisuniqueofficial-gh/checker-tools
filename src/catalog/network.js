@@ -5,7 +5,7 @@ const PORTS = [21, 22, 23, 25, 53, 80, 110, 143, 443, 465, 587, 993, 995, 1433, 
 
 export const NETWORK_TOOLS = [
   {
-    id: 'reverse-dns-checker', short: 'Reverse DNS', icon: 'arrows-rotate', title: 'Reverse DNS Checker',
+    id: 'reverse-dns-checker', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated)', short: 'Reverse DNS', icon: 'arrows-rotate', title: 'Reverse DNS Checker',
     summary: 'Look up PTR records for an IP and confirm they resolve back.',
     description: 'Check the reverse DNS (PTR) of an IPv4 or IPv6 address and verify forward-confirmed reverse DNS, which mail servers require.',
     fields: [F.ip()], example: { ip: '8.8.8.8' }, expect: /dns\.google/i, limit: 20,
@@ -14,7 +14,7 @@ export const NETWORK_TOOLS = [
     related: ['ip', 'asn-lookup', 'spf-checker', 'port-availability-checker'],
   },
   {
-    id: 'asn-lookup', short: 'ASN lookup', icon: 'hashtag', title: 'ASN Lookup', featured: true,
+    id: 'asn-lookup', sources: 'RIPEstat data API, Team Cymru DNS service, RDAP via the IANA bootstrap', short: 'ASN lookup', icon: 'hashtag', title: 'ASN Lookup', featured: true,
     summary: 'Find the network behind an IP, or the prefixes announced by an AS number.',
     description: 'Look up an autonomous system number or an IP address: AS holder, announced prefixes, registry data and routing origin.',
     fields: [{ name: 'query', label: 'AS number or IP address', type: 'text', kind: 'asnOrIp', placeholder: 'AS15169 or 8.8.8.8', required: true }],
@@ -24,7 +24,7 @@ export const NETWORK_TOOLS = [
     related: ['ip', 'ip-geolocation', 'rdap'],
   },
   {
-    id: 'ip-geolocation', short: 'IP geolocation', icon: 'location-crosshairs', title: 'IP Geolocation Lookup',
+    id: 'ip-geolocation', sources: 'ipwho.is, falling back to ipapi.co and ipinfo.io (free tiers, no key)', short: 'IP geolocation', icon: 'location-crosshairs', title: 'IP Geolocation Lookup',
     summary: 'Approximate city, region, country and network for a public IP address.',
     description: 'Find the approximate location, timezone and network of an IP address from named geolocation datasets, with the source shown.',
     fields: [F.ip()], example: { ip: '8.8.8.8' }, expect: /located|geolocation/i, limit: 10,
@@ -33,7 +33,7 @@ export const NETWORK_TOOLS = [
     related: ['asn-lookup', 'ip', 'ip-reputation-checker'],
   },
   {
-    id: 'subdomain-checker', short: 'Subdomains', icon: 'sitemap', title: 'Subdomain Finder',
+    id: 'subdomain-checker', sources: 'Cert Spotter (SSLMate) API, HackerTarget host search, crt.sh; names resolved via DoH', short: 'Subdomains', icon: 'sitemap', title: 'Subdomain Finder',
     summary: 'List subdomains seen in certificate logs and check which still resolve.',
     description: 'Discover subdomains of a domain from Certificate Transparency logs and passive DNS, then check which ones resolve today.',
     fields: [F.domain(), F.checkbox('resolve', 'Check which names currently resolve', { default: true, hint: 'Runs one DNS lookup per name, up to the limit shown in the result.' })],
@@ -43,7 +43,7 @@ export const NETWORK_TOOLS = [
     related: ['reverse-ip-lookup', 'records', 'dnssec-checker'],
   },
   {
-    id: 'reverse-ip-lookup', short: 'Reverse IP', icon: 'server', title: 'Reverse IP Lookup',
+    id: 'reverse-ip-lookup', sources: 'HackerTarget reverse IP API (free daily quota)', short: 'Reverse IP', icon: 'server', title: 'Reverse IP Lookup',
     summary: 'List domains observed on the same IP address.',
     description: 'Find domain names that were observed hosted on the same IP address, from a passive DNS dataset.',
     fields: [{ name: 'target', label: 'IP address or domain', type: 'text', kind: 'ipOrDomain', placeholder: '8.8.8.8 or example.com', required: true }],
@@ -53,7 +53,7 @@ export const NETWORK_TOOLS = [
     related: ['subdomain-checker', 'asn-lookup', 'reverse-dns-checker'],
   },
   {
-    id: 'mx-lookup', short: 'MX lookup', icon: 'envelope', title: 'MX Lookup', featured: true,
+    id: 'mx-lookup', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated)', short: 'MX lookup', icon: 'envelope', title: 'MX Lookup', featured: true,
     summary: 'List a domain\'s mail servers with priority, addresses and common mistakes.',
     description: 'Look up MX records, resolve each mail server\'s IPv4 and IPv6 addresses and detect CNAME or IP targets, missing addresses and the mail provider.',
     fields: [F.domain()], example: { domain: 'github.com' }, expect: /MX/, limit: 15,
@@ -62,7 +62,7 @@ export const NETWORK_TOOLS = [
     related: ['email-security-checker', 'spf-checker', 'records'],
   },
   {
-    id: 'dnssec-validator', short: 'DNSSEC validator', icon: 'key', title: 'DNSSEC Validator',
+    id: 'dnssec-validator', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated); Cloudflare and Google resolvers for the AD flag', short: 'DNSSEC validator', icon: 'key', title: 'DNSSEC Validator',
     summary: 'Verify DS records against DNSKEY digests and resolver validation.',
     description: 'Validate a domain\'s DNSSEC chain of trust: DS-to-DNSKEY digest verification, key tags, algorithms and resolver-authenticated answers.',
     fields: [F.domain()], example: { domain: 'cloudflare.com' }, expect: /DS/, limit: 15,
@@ -71,7 +71,7 @@ export const NETWORK_TOOLS = [
     related: ['dnssec-checker', 'nameservers', 'rdap'],
   },
   {
-    id: 'domain-expiry-checker', short: 'Domain expiry', icon: 'calendar-days', title: 'Domain Expiry Checker',
+    id: 'domain-expiry-checker', sources: 'RDAP: IANA bootstrap, registry and registrar servers', short: 'Domain expiry', icon: 'calendar-days', title: 'Domain Expiry Checker',
     summary: 'See when a domain expires, its registrar and status flags, from RDAP.',
     description: 'Check a domain\'s expiration date, registration date, registrar and EPP status codes from the registry\'s RDAP service.',
     fields: [F.domain()], example: { domain: 'example.com' }, expect: /expire/i, limit: 10,
@@ -80,7 +80,7 @@ export const NETWORK_TOOLS = [
     related: ['rdap', 'nameservers', 'dnssec-checker'],
   },
   {
-    id: 'ipv6-compatibility-checker', short: 'IPv6', icon: 'globe', title: 'IPv6 Compatibility Checker',
+    id: 'ipv6-compatibility-checker', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated); raw TLS handshake over IPv6', short: 'IPv6', icon: 'globe', title: 'IPv6 Compatibility Checker',
     summary: 'Check AAAA records, IPv6 nameservers and TLS reachability over IPv6.',
     description: 'Test whether a domain is ready for IPv6: AAAA records for the site, www, nameservers and mail servers, plus a TLS handshake over IPv6.',
     fields: [F.domain()], example: { domain: 'github.com' }, expect: /IPv6/, limit: 8,
@@ -89,7 +89,7 @@ export const NETWORK_TOOLS = [
     related: ['dns', 'nameservers', 'http2-checker', 'port-availability-checker'],
   },
   {
-    id: 'ip-reputation-checker', short: 'IP reputation', icon: 'ban', title: 'IP Reputation Checker',
+    id: 'ip-reputation-checker', sources: 'DNSBLs via DoH (SpamCop, UCEPROTECT, PSBL, S5H), Tor Project exit list, blocklist.de API; AbuseIPDB only with ABUSEIPDB_API_KEY', short: 'IP reputation', icon: 'ban', title: 'IP Reputation Checker',
     summary: 'Check an IP against spam blocklists, Tor exit nodes and abuse reports.',
     description: 'Check an IPv4 address against DNS blocklists (SpamCop, UCEPROTECT, PSBL, S5H), the Tor exit list, blocklist.de and AbuseIPDB when configured.',
     fields: [F.ip()], example: { ip: '8.8.8.8' }, expect: /source/i, limit: 8,
@@ -98,7 +98,7 @@ export const NETWORK_TOOLS = [
     related: ['ip-geolocation', 'reverse-dns-checker', 'email-security-checker'],
   },
   {
-    id: 'port-availability-checker', short: 'Port checker', icon: 'plug', title: 'Port Availability Checker', limit: 5,
+    id: 'port-availability-checker', sources: 'One live raw TCP connection from Cloudflare (cloudflare:sockets)', short: 'Port checker', icon: 'plug', title: 'Port Availability Checker', limit: 5,
     summary: 'Test whether one TCP port on a host you own accepts connections.',
     description: 'Check whether a single common TCP port on your own server is open, closed or filtered, from Cloudflare\'s network.',
     fields: [F.hostname({ label: 'Host you own or may test' }), F.select('port', 'Port', PORTS.map((p) => ({ value: String(p), label: `${p}` })), '443'), F.authorized()], action: 'Test port',

@@ -9,7 +9,7 @@ const OUTPUT = (label = 'Output') => F.select('output', label, [{ value: 'pretty
 
 export const DEVELOPER_TOOLS = [
   {
-    id: 'json-validator', mode: 'client', short: 'JSON', icon: 'file-circle-check', title: 'JSON Validator', featured: true,
+    id: 'json-validator', sources: 'Runs in the browser; no network request', mode: 'client', short: 'JSON', icon: 'file-circle-check', title: 'JSON Validator', featured: true,
     summary: 'Validate, format and minify JSON with exact error positions.',
     description: 'Validate JSON in your browser: exact line and column of errors, duplicate keys, pretty-print, minify, sort keys and statistics.',
     fields: [CODE('json', 'JSON', { placeholder: '{"name": "value"}' }), OUTPUT(), F.checkbox('sortKeys', 'Sort object keys alphabetically')], action: 'Validate',
@@ -19,7 +19,7 @@ export const DEVELOPER_TOOLS = [
     related: ['yaml-validator', 'xml-validator', 'schema-markup-validator'],
   },
   {
-    id: 'yaml-validator', mode: 'client', short: 'YAML', icon: 'list-ul', title: 'YAML Validator', featured: true,
+    id: 'yaml-validator', sources: 'Runs in the browser; no network request', mode: 'client', short: 'YAML', icon: 'list-ul', title: 'YAML Validator', featured: true,
     summary: 'Validate YAML and convert it to JSON.',
     description: 'Validate YAML in your browser: syntax errors with line and column, duplicate keys, multiple documents and conversion to JSON.',
     fields: [CODE('yaml', 'YAML', { placeholder: 'name: value' }), F.checkbox('convert', 'Convert to JSON', { default: true })], action: 'Validate',
@@ -29,7 +29,7 @@ export const DEVELOPER_TOOLS = [
     related: ['json-validator', 'xml-validator', 'cron-parser'],
   },
   {
-    id: 'xml-validator', mode: 'client', short: 'XML', icon: 'sitemap', title: 'XML Validator',
+    id: 'xml-validator', sources: 'Runs in the browser; no network request', mode: 'client', short: 'XML', icon: 'sitemap', title: 'XML Validator',
     summary: 'Check XML is well-formed, then format it and count elements.',
     description: 'Check that XML is well-formed with line and column errors, then pretty-print or minify it and see element and attribute statistics.',
     fields: [CODE('xml', 'XML', { placeholder: '<root><item id="1">Text</item></root>' }), OUTPUT()], action: 'Validate',
@@ -39,7 +39,7 @@ export const DEVELOPER_TOOLS = [
     related: ['xml-sitemap-validator', 'json-validator', 'html-validator'],
   },
   {
-    id: 'html-validator', mode: 'client', short: 'HTML', icon: 'code', title: 'HTML Structure Validator',
+    id: 'html-validator', sources: 'Runs in the browser; no network request', mode: 'client', short: 'HTML', icon: 'code', title: 'HTML Structure Validator',
     summary: 'Find unclosed tags, bad nesting, duplicate ids and missing basics in HTML.',
     description: 'Check HTML structure in your browser: unclosed and mis-nested tags, duplicate ids, obsolete elements, missing alt, doctype, lang and title.',
     fields: [CODE('html', 'HTML', { placeholder: '<!doctype html>\n<html lang="en">...' })], action: 'Check',
@@ -49,7 +49,7 @@ export const DEVELOPER_TOOLS = [
     related: ['heading-structure-checker', 'image-alt-checker', 'css-validator'],
   },
   {
-    id: 'css-validator', mode: 'client', short: 'CSS', icon: 'palette', title: 'CSS Validator',
+    id: 'css-validator', sources: 'Runs in the browser; no network request', mode: 'client', short: 'CSS', icon: 'palette', title: 'CSS Validator',
     summary: 'Find CSS syntax errors, unknown properties and invalid values.',
     description: 'Validate CSS in your browser: parse errors with line and column, unbalanced braces, unknown properties and invalid values.',
     fields: [CODE('css', 'CSS', { placeholder: 'a { color: red; }' })], action: 'Validate',
@@ -59,7 +59,7 @@ export const DEVELOPER_TOOLS = [
     related: ['html-validator', 'js-validator', 'json-validator'],
   },
   {
-    id: 'js-validator', mode: 'client', short: 'JavaScript', icon: 'file-code', title: 'JavaScript Validator',
+    id: 'js-validator', sources: 'Runs in the browser; no network request', mode: 'client', short: 'JavaScript', icon: 'file-code', title: 'JavaScript Validator',
     summary: 'Check JavaScript syntax without running it.',
     description: 'Check JavaScript syntax in your browser with exact line and column errors, script or module mode, and static notes on eval, with and debugger.',
     fields: [CODE('code', 'JavaScript', { placeholder: 'const x = 1;' }), F.select('sourceType', 'Source type', [{ value: 'script', label: 'Script' }, { value: 'module', label: 'Module (import/export, strict)' }], 'script')], action: 'Validate',
@@ -69,7 +69,7 @@ export const DEVELOPER_TOOLS = [
     related: ['json-validator', 'regex-tester', 'css-validator'],
   },
   {
-    id: 'jwt-decoder', mode: 'client', short: 'JWT', icon: 'key', title: 'JWT Decoder', featured: true,
+    id: 'jwt-decoder', sources: 'Runs in the browser; no network request', mode: 'client', short: 'JWT', icon: 'key', title: 'JWT Decoder', featured: true,
     summary: 'Decode a JSON Web Token and verify its signature in your browser.',
     description: 'Decode JWT headers and claims in your browser, see expiry and issue dates, and verify HS, RS, PS and ES signatures with a key you provide.',
     fields: [F.textarea('token', 'JWT', { required: true, rows: 6, maxLength: 20000, placeholder: 'eyJhbGciOiJIUzI1NiIs...', hint: 'The token is decoded in this page only. It is not uploaded, stored or added to the URL.' }), F.textarea('key', 'Key to verify the signature (optional)', { rows: 5, maxLength: 20000, placeholder: 'HS256: the secret. RS/PS/ES: a PEM public key (BEGIN PUBLIC KEY) or a JWK.', hint: 'Without a key the signature is NOT verified. Paste public keys only; never a private key.' })], action: 'Decode',
@@ -79,7 +79,7 @@ export const DEVELOPER_TOOLS = [
     related: ['base64', 'json-validator', 'timestamp-converter'],
   },
   {
-    id: 'base64', mode: 'client', short: 'Base64', icon: 'right-left', title: 'Base64 Encoder / Decoder',
+    id: 'base64', sources: 'Runs in the browser; no network request', mode: 'client', short: 'Base64', icon: 'right-left', title: 'Base64 Encoder / Decoder',
     summary: 'Encode and decode Base64 and Base64URL text.',
     description: 'Encode text to Base64 or decode it back in your browser. UTF-8 aware, standard or URL-safe alphabet, with or without padding.',
     fields: [F.textarea('text', 'Text', { required: true, rows: 8, maxLength: 500000, placeholder: 'Text to encode, or Base64 to decode' }), F.select('direction', 'Direction', [{ value: 'encode', label: 'Encode text to Base64' }, { value: 'decode', label: 'Decode Base64 to text' }], 'encode'), F.select('variant', 'Alphabet', [{ value: 'standard', label: 'Standard (+ /)' }, { value: 'url', label: 'URL-safe (- _)' }], 'standard'), F.checkbox('padding', 'Add "=" padding when encoding', { default: true })], action: 'Convert',
@@ -89,7 +89,7 @@ export const DEVELOPER_TOOLS = [
     related: ['url-encoder', 'jwt-decoder', 'hash-generator'],
   },
   {
-    id: 'url-encoder', mode: 'client', short: 'URL encode', icon: 'link', title: 'URL Encoder / Decoder',
+    id: 'url-encoder', sources: 'Runs in the browser; no network request', mode: 'client', short: 'URL encode', icon: 'link', title: 'URL Encoder / Decoder',
     summary: 'Percent-encode, decode and inspect URLs.',
     description: 'Percent-encode or decode text and URLs in your browser with encodeURIComponent and encodeURI, and see a URL split into parts and query parameters.',
     fields: [F.textarea('text', 'Text or URL', { required: true, rows: 6, maxLength: 100000, placeholder: 'https://example.com/search?q=hello world&lang=en' }), F.select('operation', 'Operation', [{ value: 'encodeURIComponent', label: 'Encode a component (encodeURIComponent)' }, { value: 'encodeURI', label: 'Encode a whole URL (encodeURI)' }, { value: 'decodeURIComponent', label: 'Decode a component (decodeURIComponent)' }, { value: 'decodeURI', label: 'Decode a whole URL (decodeURI)' }], 'encodeURIComponent')], action: 'Convert',
@@ -99,7 +99,7 @@ export const DEVELOPER_TOOLS = [
     related: ['base64', 'html-entities', 'redirect-checker'],
   },
   {
-    id: 'hash-generator', mode: 'client', short: 'Hashes', icon: 'hashtag', title: 'Hash Generator',
+    id: 'hash-generator', sources: 'Runs in the browser; no network request', mode: 'client', short: 'Hashes', icon: 'hashtag', title: 'Hash Generator',
     summary: 'Generate MD5, SHA-1, SHA-256, SHA-384 and SHA-512 hashes.',
     description: 'Generate MD5, SHA-1, SHA-256, SHA-384 and SHA-512 hashes of text in your browser, in hex and Base64, and compare against an expected hash.',
     fields: [F.textarea('text', 'Text', { required: true, rows: 6, maxLength: 500000, placeholder: 'Text to hash' }), F.text('expected', 'Expected hash (optional)', { placeholder: 'Paste a hash to compare', hint: 'Hex or Base64. Shows whether it matches any digest below.' }), F.checkbox('uppercase', 'Uppercase hex')], action: 'Hash',
@@ -109,7 +109,7 @@ export const DEVELOPER_TOOLS = [
     related: ['base64', 'uuid-generator', 'jwt-decoder'],
   },
   {
-    id: 'uuid-generator', mode: 'client', short: 'UUID', icon: 'fingerprint', title: 'UUID Generator',
+    id: 'uuid-generator', sources: 'Runs in the browser; no network request', mode: 'client', short: 'UUID', icon: 'fingerprint', title: 'UUID Generator',
     summary: 'Generate UUID v4 and v7 values, or parse an existing UUID.',
     description: 'Generate random v4 and time-ordered v7 UUIDs in your browser, up to 100 at a time, or parse a UUID to see its version, variant and timestamp.',
     fields: [F.select('version', 'Version', [{ value: 'v4', label: 'Version 4 (random)' }, { value: 'v7', label: 'Version 7 (Unix time + random)' }], 'v4'), F.number('count', 'How many', { min: 1, max: 100, default: 5 }), F.checkbox('uppercase', 'Uppercase'), F.checkbox('hyphens', 'Include hyphens', { default: true }), F.text('parse', 'Or parse a UUID (optional)', { placeholder: '018f3c7e-6d2a-7b1c-9f3e-0a1b2c3d4e5f', hint: 'When filled in, the tool parses this UUID instead of generating new ones.' })], action: 'Generate',
@@ -119,7 +119,7 @@ export const DEVELOPER_TOOLS = [
     related: ['hash-generator', 'timestamp-converter', 'base64'],
   },
   {
-    id: 'regex-tester', mode: 'client', short: 'Regex', icon: 'asterisk', title: 'Regex Tester',
+    id: 'regex-tester', sources: 'Runs in the browser; no network request', mode: 'client', short: 'Regex', icon: 'asterisk', title: 'Regex Tester',
     summary: 'Test JavaScript regular expressions with groups and replacement.',
     description: 'Test JavaScript regular expressions in your browser with flags, match indexes, capture and named groups and a replacement preview.',
     fields: [F.text('pattern', 'Pattern', { required: true, placeholder: '(\\d{4})-(\\d{2})-(\\d{2})' }), F.text('flags', 'Flags', { default: 'g', placeholder: 'g', hint: 'Any of d g i m s u v y, each once. Without g only the first match is found.' }), F.textarea('text', 'Test text', { rows: 8, maxLength: 200000, placeholder: 'Text to search' }), F.text('replacement', 'Replacement (optional)', { placeholder: '$3/$2/$1 or $<name>', hint: 'Shows the result of replacing matches. Leave empty to skip.' })], action: 'Test',
@@ -129,7 +129,7 @@ export const DEVELOPER_TOOLS = [
     related: ['html-entities', 'js-validator', 'url-encoder'],
   },
   {
-    id: 'timestamp-converter', mode: 'client', short: 'Timestamps', icon: 'clock', title: 'Timestamp Converter',
+    id: 'timestamp-converter', sources: 'Runs in the browser; no network request', mode: 'client', short: 'Timestamps', icon: 'clock', title: 'Timestamp Converter',
     summary: 'Convert Unix timestamps and dates between time zones.',
     description: 'Convert Unix timestamps (seconds to nanoseconds), ISO 8601 and RFC 2822 dates to UTC and local time zones, with relative time and ISO week.',
     fields: [F.text('input', 'Timestamp or date (empty = now)', { placeholder: '1700000000 or 2024-03-10T12:30:00Z', hint: 'Unix seconds, milliseconds, microseconds or nanoseconds (auto-detected), ISO 8601 or RFC 2822. Empty means the current time.' }), F.select('zone', 'Time zone', ZONES, 'UTC'), F.select('unit', 'Unit of a numeric input', [{ value: 'auto', label: 'Auto-detect' }, { value: 's', label: 'Seconds' }, { value: 'ms', label: 'Milliseconds' }, { value: 'us', label: 'Microseconds' }, { value: 'ns', label: 'Nanoseconds' }], 'auto')], action: 'Convert',
@@ -139,7 +139,7 @@ export const DEVELOPER_TOOLS = [
     related: ['cron-parser', 'uuid-generator', 'jwt-decoder'],
   },
   {
-    id: 'cron-parser', mode: 'client', short: 'Cron', icon: 'calendar-days', title: 'Cron Expression Parser',
+    id: 'cron-parser', sources: 'Runs in the browser; no network request', mode: 'client', short: 'Cron', icon: 'calendar-days', title: 'Cron Expression Parser',
     summary: 'Explain cron expressions and list their next run times.',
     description: 'Explain cron expressions in plain language, validate every field and list the next run times in any time zone, including @daily style macros.',
     fields: [F.text('expression', 'Cron expression', { required: true, placeholder: '*/15 * * * *', hint: '5 fields (minute hour day-of-month month day-of-week), optionally 6 with leading seconds, or a macro like @daily.' }), F.number('count', 'Next runs to show', { min: 1, max: 50, default: 10 }), F.select('zone', 'Time zone', ZONES, 'UTC')], action: 'Explain',
@@ -149,7 +149,7 @@ export const DEVELOPER_TOOLS = [
     related: ['timestamp-converter', 'regex-tester', 'uuid-generator'],
   },
   {
-    id: 'html-entities', mode: 'client', short: 'HTML entities', icon: 'at', title: 'HTML Entities Encoder / Decoder',
+    id: 'html-entities', sources: 'Runs in the browser; no network request', mode: 'client', short: 'HTML entities', icon: 'at', title: 'HTML Entities Encoder / Decoder',
     summary: 'Encode and decode HTML entities such as &amp; and &eacute;.',
     description: 'Encode special and non-ASCII characters as HTML entities, or decode named and numeric entities back to text, in your browser.',
     fields: [F.textarea('text', 'Text', { required: true, rows: 8, maxLength: 500000, placeholder: '<p>Café & crème</p>' }), F.select('mode', 'Direction', [{ value: 'encode', label: 'Encode to entities' }, { value: 'decode', label: 'Decode entities to text' }], 'encode'), F.select('scope', 'Characters to encode', [{ value: 'markup', label: 'Markup characters only (& < > " \')' }, { value: 'non-ascii', label: 'Markup and non-ASCII characters' }, { value: 'all', label: 'Everything except letters, digits and spaces' }], 'non-ascii'), F.select('numeric', 'Numeric style (when no name exists)', [{ value: 'decimal', label: 'Decimal (&#233;)' }, { value: 'hex', label: 'Hexadecimal (&#xE9;)' }], 'decimal')], action: 'Convert',

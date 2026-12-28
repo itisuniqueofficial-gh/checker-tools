@@ -4,7 +4,7 @@ import { DNS_TYPE_LIST, PROPAGATION_TYPES } from '../core/constants.js';
 
 export const LEGACY_TOOLS = [
   {
-    id: 'dns', path: 'dns-checker', short: 'DNS', category: 'network', icon: 'fa-server', title: 'DNS Checker',
+    id: 'dns', sources: 'Live DNS-over-HTTPS query to the selected resolver (Cloudflare, Google, AdGuard, NextDNS, DNS.SB); API responses may be edge-cached for 15 s', path: 'dns-checker', short: 'DNS', category: 'network', icon: 'fa-server', title: 'DNS Checker',
     summary: 'Query A, AAAA, MX, TXT, CAA, DNSKEY and other record types over DNS-over-HTTPS.',
     description: 'Look up real DNS records for any domain over DNS-over-HTTPS. Choose record types and resolver, and see TTL and response status.',
     fields: [
@@ -14,13 +14,13 @@ export const LEGACY_TOOLS = [
     ],
   },
   {
-    id: 'rdap', path: 'whois-rdap-lookup', short: 'WHOIS / RDAP', category: 'network', icon: 'fa-id-card', title: 'WHOIS / RDAP Lookup',
+    id: 'rdap', sources: 'RDAP: IANA bootstrap (cached 24 h), registry and registrar servers; API responses may be edge-cached for 300 s', path: 'whois-rdap-lookup', short: 'WHOIS / RDAP', category: 'network', icon: 'fa-id-card', title: 'WHOIS / RDAP Lookup',
     summary: 'Registry data from the authoritative RDAP server for the domain\'s TLD.',
     description: 'Look up domain registration data using RDAP. The server is discovered from the IANA bootstrap registry, so each TLD uses its own registry.',
     fields: [{ name: 'name', label: 'Domain name', type: 'text', placeholder: 'example.com', required: true }],
   },
   {
-    id: 'records', path: 'dns-records-checker', short: 'DNS Records', category: 'network', icon: 'fa-list', title: 'DNS Records Checker',
+    id: 'records', sources: 'Live DNS-over-HTTPS queries; API responses may be edge-cached for 15 s', path: 'dns-records-checker', short: 'DNS Records', category: 'network', icon: 'fa-list', title: 'DNS Records Checker',
     summary: 'Inspect every record for a hostname, or a single type, in one table.',
     description: 'Inspect all common DNS records for a hostname in one table, with type, value, TTL and priority, or filter to a single record type.',
     fields: [
@@ -30,7 +30,7 @@ export const LEGACY_TOOLS = [
     ],
   },
   {
-    id: 'headers', path: 'http-headers-checker', short: 'HTTP Headers', category: 'website', icon: 'fa-code', title: 'HTTP Headers Checker',
+    id: 'headers', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', path: 'http-headers-checker', short: 'HTTP Headers', category: 'website', icon: 'fa-code', title: 'HTTP Headers Checker',
     summary: 'Fetch the real response headers of a URL, grouped into cache, security and CORS.',
     description: 'Inspect the response headers a server returns for a URL, including cache, security and CORS headers and the redirect chain.',
     fields: [
@@ -39,13 +39,13 @@ export const LEGACY_TOOLS = [
     ],
   },
   {
-    id: 'status', path: 'http-status-checker', short: 'HTTP Status', category: 'website', icon: 'fa-signal', title: 'HTTP Status Checker',
+    id: 'status', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', path: 'http-status-checker', short: 'HTTP Status', category: 'website', icon: 'fa-signal', title: 'HTTP Status Checker',
     summary: 'Check availability, status code, response time and the full redirect chain.',
     description: 'Check whether a URL is reachable and see its HTTP status, response time, final URL and redirect chain. Failures are classified.',
     fields: [{ name: 'url', label: 'URL', type: 'url', placeholder: 'https://example.com', required: true }],
   },
   {
-    id: 'ssl', path: 'ssl-certificate-checker', short: 'SSL Certificate', category: 'security', icon: 'fa-lock', title: 'SSL Certificate Checker',
+    id: 'ssl', sources: 'Live raw TLS 1.2 handshake (cloudflare:sockets) plus an HTTPS request for platform trust; API responses may be edge-cached for 30 s', path: 'ssl-certificate-checker', short: 'SSL Certificate', category: 'security', icon: 'fa-lock', title: 'SSL Certificate Checker',
     summary: 'Read the certificate chain a server presents during a TLS 1.2 handshake.',
     description: 'Inspect the certificate a server presents over TLS: subject, issuer, validity, hostname match and chain. Uses a real TLS 1.2 handshake.',
     fields: [
@@ -54,7 +54,7 @@ export const LEGACY_TOOLS = [
     ],
   },
   {
-    id: 'nameservers', path: 'nameserver-checker', short: 'Nameservers', category: 'network', icon: 'fa-network-wired', title: 'Nameserver Checker',
+    id: 'nameservers', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated); RDAP delegation; API responses may be edge-cached for 30 s', path: 'nameserver-checker', short: 'Nameservers', category: 'network', icon: 'fa-network-wired', title: 'Nameserver Checker',
     summary: 'List authoritative nameservers, their IPs, and compare DNS with registry delegation.',
     description: 'Find the authoritative nameservers for a domain, resolve their addresses, read the SOA record and compare with the registry delegation from RDAP.',
     fields: [
@@ -63,13 +63,13 @@ export const LEGACY_TOOLS = [
     ],
   },
   {
-    id: 'ip', path: 'ip-lookup', short: 'IP Lookup', category: 'network', icon: 'fa-location-dot', title: 'IP Lookup',
+    id: 'ip', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated) (PTR, Team Cymru) and RDAP; Cloudflare request metadata for your own address', path: 'ip-lookup', short: 'IP Lookup', category: 'network', icon: 'fa-location-dot', title: 'IP Lookup',
     summary: 'Classify an IPv4 or IPv6 address and show reverse DNS, ASN and registry network data.',
     description: 'Look up an IPv4 or IPv6 address: public or private classification, reverse DNS, ASN from Team Cymru and network data from RDAP.',
     fields: [{ name: 'ip', label: 'IP address', type: 'text', placeholder: '8.8.8.8 or 2001:4860:4860::8888', required: true, hint: 'Leave empty and press Lookup to inspect your own address.' }],
   },
   {
-    id: 'cname', path: 'cname-checker', short: 'CNAME', category: 'network', icon: 'fa-link', title: 'CNAME Checker',
+    id: 'cname', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated); API responses may be edge-cached for 15 s', path: 'cname-checker', short: 'CNAME', category: 'network', icon: 'fa-link', title: 'CNAME Checker',
     summary: 'Follow a CNAME chain to its target and show TTL and the final addresses.',
     description: 'Inspect CNAME records for a hostname, follow the full chain to the final target and see the resolved addresses and TTL at each step.',
     fields: [
@@ -78,7 +78,7 @@ export const LEGACY_TOOLS = [
     ],
   },
   {
-    id: 'propagation', path: 'dns-propagation-checker', short: 'Propagation', category: 'network', icon: 'fa-globe', title: 'DNS Propagation Checker',
+    id: 'propagation', sources: 'The same DNS-over-HTTPS query to five public resolvers; API responses may be edge-cached for 5 s', path: 'dns-propagation-checker', short: 'Propagation', category: 'network', icon: 'fa-globe', title: 'DNS Propagation Checker',
     summary: 'Compare answers from several independent public resolvers.',
     description: 'Compare DNS answers from several independent public DNS resolvers. This compares resolver answers, it is not a geographic measurement.',
     fields: [

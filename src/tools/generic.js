@@ -6,7 +6,7 @@ import { validateFields } from '../core/field-validation.js';
 import { reportToCsv, reportToText } from '../core/report.js';
 import { h, icon } from '../core/dom.js';
 import { renderReport } from '../components/report-view.js';
-import { emptyState, errorState, loadingState } from '../components/loading.js';
+import { cacheNotice, emptyState, errorState, loadingState } from '../components/loading.js';
 import { announce, copyText } from '../components/notifications.js';
 import '../components/navigation.js';
 
@@ -41,7 +41,7 @@ function rawValue(name) {
   return el.type === 'checkbox' ? (el.checked ? 'true' : '') : el.value;
 }
 
-const setState = (state, ...nodes) => { results.dataset.state = state; results.replaceChildren(...nodes); };
+const setState = (state, ...nodes) => { results.dataset.state = state; results.replaceChildren(...nodes.filter(Boolean)); };
 function showFormError(msg, field) {
   formError.textContent = msg || '';
   formError.hidden = !msg;
@@ -83,7 +83,7 @@ async function run() {
       h('button', { type: 'button', class: 'btn', onclick: () => copyText(text, 'Results copied') }, icon('copy'), h('span', {}, 'Copy results')),
       h('button', { type: 'button', class: 'btn', onclick: () => copyText(JSON.stringify(report, null, 2), 'JSON copied') }, icon('code'), h('span', {}, 'Copy JSON')),
       download);
-    setState('result', tools, renderReport(report));
+    setState('result', tools, cacheNotice(report), renderReport(report));
     if (mode !== 'client' || parsed.values.__share !== false) {
       const share = new URLSearchParams();
       // Client tools may hold private data (tokens, source code): never put it in the URL.

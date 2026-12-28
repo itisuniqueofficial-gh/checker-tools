@@ -3,7 +3,7 @@
 import { apiGet } from '../../core/api-client.js';
 import { AppError } from '../../core/error-handler.js';
 import { h, icon } from '../../core/dom.js';
-import { emptyState, errorState, loadingState } from '../../components/loading.js';
+import { cacheNotice, emptyState, errorState, loadingState } from '../../components/loading.js';
 import { announce, copyText } from '../../components/notifications.js';
 import '../../components/navigation.js';
 
@@ -42,7 +42,7 @@ export function mountTool(cfg) {
 
   const setState = (state, ...nodes) => {
     results.dataset.state = state;
-    results.replaceChildren(...nodes);
+    results.replaceChildren(...nodes.filter(Boolean)); // replaceChildren would print "null" for an absent node
   };
   const showFormError = (msg) => {
     formError.textContent = msg || '';
@@ -76,7 +76,7 @@ export function mountTool(cfg) {
       const tools = h('div', { class: 'result-tools' },
         h('button', { type: 'button', class: 'btn', onclick: () => copyText(text, 'Results copied') }, icon('copy'), h('span', {}, 'Copy results')),
         h('button', { type: 'button', class: 'btn', onclick: () => copyText(JSON.stringify(data, null, 2), 'JSON copied') }, icon('code'), h('span', {}, 'Copy JSON')));
-      setState('result', tools, cfg.render(data, values));
+      setState('result', tools, cacheNotice(data), cfg.render(data, values));
       const share = new URLSearchParams();
       for (const [k, v] of Object.entries(values)) if (typeof v === 'string' && v) share.set(k, v);
       history.replaceState(null, '', `${window.location.pathname}?${share}`);

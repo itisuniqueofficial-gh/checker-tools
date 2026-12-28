@@ -1,6 +1,9 @@
 import { h, icon } from '../core/dom.js';
 
 export const loadingState = (text = 'Running live query…') => h('div', { class: 'state', role: 'status' }, h('span', { class: 'loading-bar', 'aria-hidden': 'true' }), h('p', {}, text));
+/** Shown above any result that came from the edge cache instead of a live query (see markCached in core/response.js). */
+export const cacheNotice = (data) => (data?.cache?.hit ? h('p', { class: 'alert alert-info' }, icon('circle-info'), h('span', {}, `Cached result: generated ${data.cache.ageSeconds ?? 'an unknown number of'} seconds ago (results of this tool may be reused for up to ${data.cache.maxAgeSeconds} seconds). Run it again later for a fresh query.`)) : null);
+
 export const emptyState = (text) => h('div', { class: 'state state-empty' }, icon('circle-info'), h('p', {}, text));
 
 /** What the user can do next, derived from the error code and HTTP status. The message itself (what happened, why) comes from the API. */

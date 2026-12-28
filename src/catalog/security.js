@@ -6,7 +6,7 @@ const SEL_PATTERN = '^[A-Za-z0-9]([A-Za-z0-9._-]{0,61}[A-Za-z0-9])?$';
 
 export const SECURITY_TOOLS = [
   {
-    id: 'csp-checker', short: 'CSP', icon: 'shield-halved', title: 'CSP Checker', featured: true,
+    id: 'csp-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'CSP', icon: 'shield-halved', title: 'CSP Checker', featured: true,
     summary: 'Analyze a Content-Security-Policy for unsafe sources and missing directives.',
     description: 'Check a site\'s Content-Security-Policy header or meta tag: unsafe-inline and unsafe-eval, wildcards, missing object-src and base-uri, report-only mode and reused nonces.',
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://github.com' }, expect: /policy/i, limit: 15,
@@ -15,7 +15,7 @@ export const SECURITY_TOOLS = [
     related: ['http-security-headers-checker', 'mixed-content-checker', 'cors-checker'],
   },
   {
-    id: 'http-security-headers-checker', short: 'Security headers', icon: 'list-check', title: 'HTTP Security Headers Checker', featured: true,
+    id: 'http-security-headers-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'Security headers', icon: 'list-check', title: 'HTTP Security Headers Checker', featured: true,
     summary: 'Review HSTS, CSP, X-Content-Type-Options, Referrer-Policy and related headers.',
     description: 'Audit a site\'s HTTP security headers: HSTS, CSP, X-Content-Type-Options, clickjacking protection, Referrer-Policy, Permissions-Policy, COOP/CORP and information disclosure.',
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://github.com' }, expect: /security headers/i, limit: 15,
@@ -24,7 +24,7 @@ export const SECURITY_TOOLS = [
     related: ['csp-checker', 'hsts-checker', 'cookie-security-checker'],
   },
   {
-    id: 'hsts-checker', short: 'HSTS', icon: 'lock', title: 'HSTS Checker',
+    id: 'hsts-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard; hstspreload.org status and preloadable APIs', short: 'HSTS', icon: 'lock', title: 'HSTS Checker',
     summary: 'Check Strict-Transport-Security, HTTPS redirect and preload list status.',
     description: 'Check HSTS: max-age, includeSubDomains, preload directive, HTTP-to-HTTPS redirect and whether the domain is on the Chromium HSTS preload list.',
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://github.com' }, expect: /HSTS/, limit: 12,
@@ -33,7 +33,7 @@ export const SECURITY_TOOLS = [
     related: ['http-security-headers-checker', 'ssl', 'tls-version-checker', 'exposed-files-checker'],
   },
   {
-    id: 'cookie-security-checker', short: 'Cookies', icon: 'cookie-bite', title: 'Cookie Security Checker',
+    id: 'cookie-security-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'Cookies', icon: 'cookie-bite', title: 'Cookie Security Checker',
     summary: 'Check Secure, HttpOnly, SameSite and prefixes on cookies a site sets.',
     description: 'Check the cookies a URL sets for Secure, HttpOnly, SameSite, cookie prefixes, Domain scope and lifetime. Cookie values are never shown.',
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://github.com' }, expect: /cookie/i, limit: 15,
@@ -42,7 +42,7 @@ export const SECURITY_TOOLS = [
     related: ['http-security-headers-checker', 'csp-checker', 'headers', 'exposed-files-checker'],
   },
   {
-    id: 'mixed-content-checker', short: 'Mixed content', icon: 'triangle-exclamation', title: 'Mixed Content Checker',
+    id: 'mixed-content-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'Mixed content', icon: 'triangle-exclamation', title: 'Mixed Content Checker',
     summary: 'Find http:// scripts, styles, images and forms on an HTTPS page.',
     description: 'Find mixed content on an HTTPS page: insecure scripts, stylesheets, iframes, images, media and form targets referenced in the HTML.',
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://example.org' }, expect: /insecure|mixed/i, limit: 15,
@@ -51,7 +51,7 @@ export const SECURITY_TOOLS = [
     related: ['hsts-checker', 'csp-checker', 'ssl'],
   },
   {
-    id: 'dnssec-checker', short: 'DNSSEC', icon: 'key', title: 'DNSSEC Checker',
+    id: 'dnssec-checker', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated); Cloudflare and Google resolvers for the AD flag', short: 'DNSSEC', icon: 'key', title: 'DNSSEC Checker',
     summary: 'See whether a domain is signed, has a DS record and validates.',
     description: 'Check a domain\'s DNSSEC status: DNSKEY and DS records, signing algorithms and whether validating resolvers authenticate the answers.',
     fields: [F.domain()], example: { domain: 'cloudflare.com' }, expect: /DNSSEC/, limit: 15,
@@ -60,7 +60,7 @@ export const SECURITY_TOOLS = [
     related: ['dnssec-validator', 'caa-checker', 'nameservers'],
   },
   {
-    id: 'caa-checker', short: 'CAA', icon: 'certificate', title: 'CAA Record Checker',
+    id: 'caa-checker', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated)', short: 'CAA', icon: 'certificate', title: 'CAA Record Checker',
     summary: 'Check which certificate authorities may issue for a domain.',
     description: 'Look up CAA records for a domain, including inheritance from parent domains, and check issue, issuewild and iodef properties.',
     fields: [F.domain()], example: { domain: 'github.com' }, expect: /CAA/, limit: 20,
@@ -69,7 +69,7 @@ export const SECURITY_TOOLS = [
     related: ['ssl', 'dnssec-checker', 'records'],
   },
   {
-    id: 'spf-checker', short: 'SPF', icon: 'envelope-circle-check', title: 'SPF Checker', featured: true,
+    id: 'spf-checker', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated)', short: 'SPF', icon: 'envelope-circle-check', title: 'SPF Checker', featured: true,
     summary: 'Validate an SPF record, count DNS lookups and expand includes.',
     description: 'Check a domain\'s SPF record: syntax, the 10-lookup limit, includes expanded recursively, +all, ptr and oversized ranges.',
     fields: [F.domain()], example: { domain: 'github.com' }, expect: /SPF/, limit: 12,
@@ -78,7 +78,7 @@ export const SECURITY_TOOLS = [
     related: ['dmarc-checker', 'dkim-checker', 'email-security-checker'],
   },
   {
-    id: 'dmarc-checker', short: 'DMARC', icon: 'envelope-open-text', title: 'DMARC Checker', featured: true,
+    id: 'dmarc-checker', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated)', short: 'DMARC', icon: 'envelope-open-text', title: 'DMARC Checker', featured: true,
     summary: 'Validate DMARC policy, reporting addresses and external report authorization.',
     description: 'Check a domain\'s DMARC record: policy strength, subdomain policy, pct, alignment, report addresses and external report authorization.',
     fields: [F.domain()], example: { domain: 'github.com' }, expect: /DMARC/, limit: 12,
@@ -87,7 +87,7 @@ export const SECURITY_TOOLS = [
     related: ['spf-checker', 'dkim-checker', 'email-security-checker'],
   },
   {
-    id: 'dkim-checker', short: 'DKIM', icon: 'signature', title: 'DKIM Checker',
+    id: 'dkim-checker', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated)', short: 'DKIM', icon: 'signature', title: 'DKIM Checker',
     summary: 'Look up DKIM keys by selector and check key size and flags.',
     description: 'Check a domain\'s DKIM public key: record syntax, key type and RSA key size, testing flag and revocation. Enter a selector or try common ones.',
     fields: [F.domain(), F.text('selector', 'Selector (optional)', { placeholder: 'google', pattern: SEL_PATTERN, patternMessage: 'A selector contains letters, digits, dots, dashes or underscores.', maxLength: 63, hint: 'The s= value of a DKIM-Signature header. Leave empty to try 24 common selectors.' })],
@@ -97,7 +97,7 @@ export const SECURITY_TOOLS = [
     related: ['spf-checker', 'dmarc-checker', 'email-security-checker'],
   },
   {
-    id: 'email-security-checker', short: 'Email security', icon: 'envelope-circle-check', title: 'Email Security Checker',
+    id: 'email-security-checker', sources: 'Live DNS-over-HTTPS queries (Cloudflare 1.1.1.1 unless stated); HTTPS fetch of the MTA-STS policy', short: 'Email security', icon: 'envelope-circle-check', title: 'Email Security Checker',
     summary: 'Check SPF, DMARC, DKIM, MTA-STS, TLS-RPT and BIMI together.',
     description: 'One-page email security review for a domain: MX, SPF, DMARC, DKIM, MTA-STS, TLS-RPT and BIMI, with findings and fixes.',
     fields: [F.domain()], example: { domain: 'github.com' }, expect: /SPF/, limit: 8, featured: true,
@@ -106,7 +106,7 @@ export const SECURITY_TOOLS = [
     related: ['spf-checker', 'dmarc-checker', 'dkim-checker'],
   },
   {
-    id: 'exposed-files-checker', short: 'Exposed files', icon: 'file-shield', title: 'Exposed Files Checker', limit: 3,
+    id: 'exposed-files-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard to a fixed list of paths, 512-byte range reads', short: 'Exposed files', icon: 'file-shield', title: 'Exposed Files Checker', limit: 3,
     summary: 'Check a website you own for publicly readable sensitive files.',
     description: 'Check your own website for sensitive files that are publicly readable: .env, .git, backups, database dumps and configuration files. Contents are never shown.',
     fields: [F.urlOrDomain({ label: 'Website you own or may test' }), F.authorized()], action: 'Check my site',
@@ -116,7 +116,7 @@ export const SECURITY_TOOLS = [
     related: ['http-security-headers-checker', 'robots-txt-checker', 'csp-checker'],
   },
   {
-    id: 'tls-version-checker', short: 'TLS versions', icon: 'lock-open', title: 'TLS Version Checker',
+    id: 'tls-version-checker', sources: 'Live raw TCP/TLS handshakes from Cloudflare (cloudflare:sockets), one per protocol version', short: 'TLS versions', icon: 'lock-open', title: 'TLS Version Checker',
     summary: 'Test which TLS versions a server accepts, from 1.0 to 1.3.',
     description: 'Test whether a server accepts TLS 1.0, 1.1, 1.2 and 1.3 with real handshakes, and see the cipher suite it chooses for each.',
     fields: [F.hostname({ label: 'Hostname' }), F.select('port', 'Port', ['443', '8443', '465', '993', '995'], '443', { kind: undefined })],
