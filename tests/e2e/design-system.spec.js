@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ROUTES, TOOL_CASES, watchConsole, findOverlaps } from './helpers.js';
+import { CATEGORIES, featuredInCategory, toolsInCategory } from '../../src/catalog/index.js';
 
 const LONG = 'a'.repeat(300);
 const LONG_NAME = `${'x'.repeat(60)}.${'y'.repeat(60)}.${'z'.repeat(60)}.example.com`;
@@ -78,7 +79,7 @@ test.describe('shared CSS architecture', () => {
           order: [...document.querySelectorAll('main > *')].map((e) => e.className.split(' ')[0] || e.tagName),
           left: [r('.breadcrumbs'), r('.page-title'), r('.tool-panel'), r('#results'), r('.tool-docs')],
           button: { h: btn.height, bg: btn.backgroundColor, radius: btn.borderRadius, fs: btn.fontSize },
-          input: (() => { const i = getComputedStyle(document.querySelector('.input, .select')); return { h: i.height, radius: i.borderRadius, border: i.borderTopColor }; })(),
+          input: (() => { const el = document.querySelector('input.input, select.select'); if (!el) return null; const i = getComputedStyle(el); return { h: i.height, radius: i.borderRadius, border: i.borderTopColor }; })(), // null for tools whose only field is a textarea
         };
       }));
     }
@@ -86,7 +87,7 @@ test.describe('shared CSS architecture', () => {
       expect(l.order, TOOL_CASES[i].path).toEqual(['page-header', 'tool-panel', 'results', 'tool-docs']);
       expect(l.left, TOOL_CASES[i].path).toEqual(layouts[0].left);
       expect(l.button, TOOL_CASES[i].path).toEqual(layouts[0].button);
-      expect(l.input, TOOL_CASES[i].path).toEqual(layouts[0].input);
+      if (l.input) expect(l.input, TOOL_CASES[i].path).toEqual(layouts[0].input);
     }
   });
 });
@@ -116,7 +117,8 @@ test.describe('desktop tools menu (1440px)', () => {
     expect(await page.evaluate(findOverlaps)).toEqual([]);
     await expect(panel.locator('[aria-current="page"]')).toHaveText('DNS');
     const links = await panel.locator('a').count();
-    expect(links).toBe(13); // 10 tools + 3 resources
+    const active = CATEGORIES.filter((c) => toolsInCategory(c.id).length);
+    expect(links).toBe(active.reduce((n, c) => n + featuredInCategory(c.id).length + 1, 0) + 4); // featured tools + one 'all tools' link per category + 4 resources (all tools, docs, privacy, llms.txt)
   });
 
   test('keyboard: Enter/Space open, Tab enters the menu, Escape closes and restores focus, Tab away closes', async ({ page }) => {
@@ -144,7 +146,7 @@ test.describe('desktop tools menu (1440px)', () => {
     await page.goto('/');
     await page.click('.menu-toggle');
     await expect(page.locator('#tools-menu')).toBeVisible();
-    await page.mouse.click(700, 800);
+    await page.mouse.click(4, 890); // the page gutter below the panel: no link or control there
     await expect(page.locator('#tools-menu')).toBeHidden();
     await page.click('.menu-toggle');
     await page.click('#tools-menu >> text=WHOIS / RDAP');
@@ -155,8 +157,10 @@ test.describe('desktop tools menu (1440px)', () => {
 
   test('the header link and logo work without opening the menu', async ({ page }) => {
     await page.goto('/privacy/');
-    await page.click('.header-link');
+    await page.click('.header-link[href="/docs/"]');
     await expect(page).toHaveURL(/\/docs\/$/);
+    await page.click('.header-link[href="/tools/"]');
+    await expect(page).toHaveURL(/\/tools\/$/);
     await page.click('.brand');
     await expect(page).toHaveURL(/\/$/);
   });

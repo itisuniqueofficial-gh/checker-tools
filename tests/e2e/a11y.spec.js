@@ -13,6 +13,7 @@ for (const vp of [{ width: 375, height: 667 }, { width: 1440, height: 900 }]) {
     test.use({ viewport: vp });
 
     test('all static pages', async ({ page }) => {
+      test.setTimeout(ROUTES.length * 4000); // one axe run per page; the page count grows with the catalog
       for (const route of ROUTES) {
         await page.goto(route);
         await audit(page, route);

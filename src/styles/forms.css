@@ -1,6 +1,8 @@
 /* Form controls: one look for every tool. */
 .tool-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: var(--space-4);
 }
 

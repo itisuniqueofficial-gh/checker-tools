@@ -63,7 +63,7 @@ export async function queryDns({ name, type, provider = DEFAULT_PROVIDER, fetchF
   if (!p) throw new AppError('INVALID_PROVIDER', `Unknown resolver "${provider}".`, 400);
   if (!(type in DNS_TYPES)) throw new AppError('INVALID_TYPE', `Unsupported record type "${type}".`, 400);
   const key = `${provider}|${name}|${type}`;
-  if (useCache && fetchFn === fetch) {
+  if (useCache && (fetchFn === fetch || fetchFn.cacheable)) {
     const hit = cache.get(key);
     if (hit) return { ...hit, cached: true };
   }
@@ -101,7 +101,7 @@ export async function queryDns({ name, type, provider = DEFAULT_PROVIDER, fetchF
     }
   };
   const result = await deduper.run(key, run);
-  if (useCache && fetchFn === fetch && (result.status === 'NOERROR' || result.status === 'NXDOMAIN')) {
+  if (useCache && (fetchFn === fetch || fetchFn.cacheable) && (result.status === 'NOERROR' || result.status === 'NXDOMAIN')) {
     const ttl = Math.min(60, Math.min(...result.answers.map((a) => a.ttl ?? 30), 30)) * 1000;
     cache.set(key, result, ttl);
   }

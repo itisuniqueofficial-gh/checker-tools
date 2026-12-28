@@ -1,0 +1,81 @@
+// AI & Crawler category. Behavior lives in src/server/checks/crawler.js.
+import { F } from './fields.js';
+
+const NO_GUARANTEE = 'Results describe what the site tells crawlers. They do not show whether any search engine or AI product indexes, uses, ranks or cites the content.';
+
+export const CRAWLER_TOOLS = [
+  {
+    id: 'ai-crawler-checker', short: 'AI crawlers', icon: 'robot', title: 'AI Crawler Access Checker', featured: true,
+    summary: 'Check which AI crawlers robots.txt allows: GPTBot, ClaudeBot, PerplexityBot and more.',
+    description: 'Check whether GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended, CCBot and other AI crawlers are allowed by a site\'s robots.txt.',
+    fields: [F.urlOrDomain({ label: 'Website' }), F.text('path', 'Path to test (optional)', { placeholder: '/blog/', pattern: '^/[^\\s]*$', patternMessage: 'The path must start with / and contain no spaces.', maxLength: 500, hint: 'Defaults to the path of the URL above.' })],
+    example: { url: 'https://www.cloudflare.com' }, expect: /AI crawlers/i, limit: 20,
+    about: 'Downloads robots.txt and evaluates it for each crawler token that AI operators document, grouped by purpose: model training, AI search and user-requested fetches.',
+    limits: [NO_GUARANTEE, 'robots.txt is voluntary; it cannot stop crawlers that ignore it or remove content already collected.', 'Crawler tokens come from operator documentation and change over time.'],
+    related: ['robots-txt-ai-rules-checker', 'robots-txt-checker', 'llms-txt-checker'],
+  },
+  {
+    id: 'robots-txt-ai-rules-checker', short: 'robots.txt AI rules', icon: 'file-circle-check', title: 'Robots.txt AI Rules Checker',
+    summary: 'Audit AI-specific rules in robots.txt: named groups, typos, conflicts, Content-Signal.',
+    description: 'Audit the AI-related rules in robots.txt: which crawlers have their own group, invalid crawler tokens, conflicting rules and Content-Signal directives.',
+    fields: [F.urlOrDomain({ label: 'Website' })], example: { url: 'https://www.cloudflare.com' }, expect: /AI crawlers/i, limit: 20,
+    about: 'Parses robots.txt and reports, for each known AI crawler, whether it has its own group or falls back to the default group, and flags invalid tokens and unusual combinations.',
+    limits: [NO_GUARANTEE, 'Only robots.txt is audited, not WAF or firewall rules that can block AI traffic independently.'],
+    related: ['ai-crawler-checker', 'robots-txt-checker', 'llms-txt-checker'],
+  },
+  {
+    id: 'llms-txt-checker', short: 'llms.txt', icon: 'file-lines', title: 'llms.txt Checker',
+    summary: 'Validate /llms.txt structure and links against the llmstxt.org proposal.',
+    description: 'Check a site\'s /llms.txt file against the llmstxt.org proposal: H1 title, summary, sections, link format and whether the links resolve.',
+    fields: [F.urlOrDomain({ label: 'Website' })], example: { url: 'https://developers.cloudflare.com' }, expect: /llms\.txt/i, limit: 12,
+    about: 'Fetches /llms.txt, parses its Markdown structure and requests the first listed links to confirm they work. It also looks for /llms-full.txt.',
+    limits: ['llms.txt is a community proposal, not a standard. No AI provider has committed to reading it, so a valid file does not guarantee any effect.', 'Only the first eight links are requested.'],
+    related: ['ai-crawler-checker', 'robots-txt-ai-rules-checker', 'structured-data-checker'],
+  },
+  {
+    id: 'structured-data-checker', short: 'Structured data', icon: 'diagram-project', title: 'Structured Data Checker',
+    summary: 'Inventory JSON-LD, microdata, RDFa, social tags and server-rendered text.',
+    description: 'Inventory the machine-readable data on a page: JSON-LD, microdata, RDFa, Open Graph, feeds and how much text is visible without JavaScript.',
+    fields: [F.urlOrDomain({ label: 'Page URL' }), F.userAgent()], example: { url: 'https://www.cloudflare.com' }, expect: /JSON-LD/i, limit: 15,
+    about: 'Reads the server-rendered HTML the way a crawler that does not run JavaScript would and lists every structured-data format it finds.',
+    limits: [NO_GUARANTEE, 'JavaScript-injected markup is not seen.', 'Property-level validation is available in the Schema Markup Validator.'],
+    related: ['schema-markup-validator', 'meta-tag-checker', 'llms-txt-checker'],
+  },
+  {
+    id: 'search-indexability-checker', short: 'Indexability', icon: 'list-check', title: 'Search Indexability Checker', featured: true,
+    summary: 'Check status, robots.txt, noindex, canonical and redirects that decide indexability.',
+    description: 'Check whether a URL is technically eligible for search indexing: HTTP status, redirects, robots.txt, noindex, X-Robots-Tag and canonical.',
+    fields: [F.urlOrDomain({ label: 'Page URL' })], example: { url: 'https://developer.mozilla.org/en-US/' }, expect: /index/i, limit: 12,
+    about: 'Requests the page as Googlebot would identify itself, reads robots.txt, meta robots, X-Robots-Tag and the canonical, and combines them into one verdict with the reasons.',
+    limits: ['This checks technical eligibility only. Whether a URL is indexed can be confirmed only in Google Search Console or Bing Webmaster Tools, and passing does not guarantee indexing or ranking.', 'Content quality and duplication are not evaluated.'],
+    related: ['googlebot-access-checker', 'bingbot-access-checker', 'canonical-url-checker'],
+  },
+  {
+    id: 'googlebot-access-checker', short: 'Googlebot access', icon: 'spider', title: 'Googlebot Access Checker',
+    summary: 'See what a site returns to the Googlebot user agent compared with a browser.',
+    description: 'Check what a URL returns to the Googlebot user agent versus a normal browser, plus robots.txt and noindex rules for Googlebot.',
+    fields: [F.urlOrDomain({ label: 'Page URL' }), F.select('ua', 'Googlebot type', [{ value: 'desktop', label: 'Desktop' }, { value: 'mobile', label: 'Smartphone' }], 'mobile')],
+    example: { url: 'https://developer.mozilla.org/en-US/', ua: 'mobile' }, expect: /Googlebot/, limit: 10,
+    about: 'Requests the URL with the documented Googlebot user agent and with a desktop browser, compares status, title and size and evaluates robots.txt for Googlebot.',
+    limits: ['Requests come from Cloudflare, not Google, so sites that verify Googlebot by IP address will reject them. A 403 here can be a false alarm, and a 200 does not prove the real Googlebot is allowed.', NO_GUARANTEE],
+    related: ['search-indexability-checker', 'bingbot-access-checker', 'robots-txt-checker'],
+  },
+  {
+    id: 'bingbot-access-checker', short: 'Bingbot access', icon: 'magnifying-glass', title: 'Bingbot Access Checker',
+    summary: 'See what a site returns to the Bingbot user agent compared with a browser.',
+    description: 'Check what a URL returns to the Bingbot user agent versus a normal browser, plus robots.txt and noindex rules for Bingbot.',
+    fields: [F.urlOrDomain({ label: 'Page URL' })], example: { url: 'https://developer.mozilla.org/en-US/' }, expect: /Bingbot/, limit: 10,
+    about: 'Requests the URL with the documented Bingbot user agent and a desktop browser user agent, compares the responses and evaluates robots.txt for Bingbot. It also reports whether the Bing Webmaster verification tag is on the page.',
+    limits: ['Requests come from Cloudflare, not Microsoft, so sites that verify Bingbot by IP address will reject them.', NO_GUARANTEE],
+    related: ['search-indexability-checker', 'googlebot-access-checker', 'robots-txt-checker'],
+  },
+  {
+    id: 'meta-tags-preview', short: 'Social preview', icon: 'share-nodes', title: 'Meta Tags Preview', featured: true,
+    summary: 'Preview Open Graph and Twitter cards, and check the share image size.',
+    description: 'Preview how a page looks when shared: Open Graph and Twitter card title, description and image, with the real image dimensions checked.',
+    fields: [F.urlOrDomain({ label: 'Page URL' })], example: { url: 'https://www.cloudflare.com' }, expect: /share/i, limit: 12,
+    about: 'Reads the Open Graph and Twitter tags, requests the share image and measures its dimensions from the file header, then draws simplified cards.',
+    limits: ['Simplified previews: each platform styles, crops and caches cards differently.', 'Platforms keep their own cache; use their debugger tools to refresh a card.', 'Image size is read from the first 64 KB; some JPEGs and all SVGs cannot be measured.'],
+    related: ['meta-tag-checker', 'serp-snippet-preview', 'image-alt-checker'],
+  },
+];

@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local `wrangler pages dev`; in production set these as Pages secrets/variables.
+# None is required: tools that need a key report "not configured" instead of inventing data.
+
+# Optional: enables the AbuseIPDB source in the IP Reputation Checker (https://www.abuseipdb.com/api)
+# ABUSEIPDB_API_KEY=
+
+# Optional: upstream requests one check may make. Default 45 (safe for the Workers Free limit of 50).
+# On the Paid plan (1000 subrequests) raise it to let broken-link and sitemap tools cover more per run.
+# SUBREQUEST_BUDGET=45

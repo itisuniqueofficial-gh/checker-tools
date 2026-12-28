@@ -20,8 +20,9 @@ test.describe('every tool returns genuine results', () => {
       await expect(page.locator('#results')).toHaveAttribute('data-state', 'result');
       await expect(page.locator('#results')).toContainText(tc.expect);
       expect(await page.locator('#submit-btn').isDisabled()).toBe(false);
-      // share link reproduces the check
-      expect(page.url()).toContain('?');
+      // share link reproduces a server check; browser-only tools never put user input in the URL
+      if (tc.client) expect(page.url()).not.toContain('?');
+      else expect(page.url()).toContain('?');
       // Copy results + copy JSON perform a REAL clipboard write (the Permissions-Policy must keep clipboard-write allowed).
       // navigator.clipboard.readText() is blocked by our Permissions-Policy (clipboard-read=()), so the write is observed through a spy
       // that still calls the original writeText and records whether it succeeded.
@@ -35,7 +36,10 @@ test.describe('every tool returns genuine results', () => {
       await settled(1);
       copies = await page.evaluate(() => window.__copies);
       expect(copies[1].ok, `clipboard write rejected: ${copies[1].error}`).toBe(true);
-      expect(JSON.parse(copies[1].text).ok).toBe(true);
+      const json = JSON.parse(copies[1].text);
+      if (tc.legacy) expect(json.ok).toBe(true);
+      else expect(['pass', 'warn', 'fail', 'info']).toContain(json.status); // shared report format
+      if (!tc.legacy) expect(json.headline.length).toBeGreaterThan(10);
       await expect(page.locator('#announcer')).toContainText(/Results copied|JSON copied|Results ready/);
       // Clear resets the form and results
       await page.click('#clear-btn');
@@ -165,11 +169,12 @@ test.describe('navigation architecture', () => {
     expect(seen.has('/llms.txt') && seen.has('/openapi.json')).toBe(true);
   });
 
-  test('breadcrumb category link returns to the right section of the home page', async ({ page }) => {
+  test('breadcrumb category link opens the category hub that lists the tool', async ({ page }) => {
     await page.goto('/dns-checker/');
-    await page.click('.breadcrumbs a:has-text("DNS Tools")');
-    await expect(page).toHaveURL(/\/#dns$/);
-    await expect(page.locator('#dns')).toBeInViewport();
+    await page.click('.breadcrumbs a:has-text("DNS & Network Tools")');
+    await expect(page).toHaveURL(/\/dns-network-tools\/$/);
+    await expect(page.locator('h1')).toHaveText('DNS & Network Tools');
+    await expect(page.locator('main a[href="/dns-checker/"]').first()).toBeVisible();
   });
 
   test('unknown routes return a real 404 page, the API 404s as JSON-free error, and robots/sitemap are served', async ({ request }) => {

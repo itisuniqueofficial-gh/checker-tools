@@ -1,6 +1,6 @@
 # Checker Tools
 
-Network, DNS, domain, HTTP and TLS diagnostic tools that run **real queries** and show the actual result or the actual failure. Built for Cloudflare Pages with Pages Functions. No database, no paid APIs, no framework.
+Website, SEO, security, DNS and network, and AI-crawler diagnostic tools that run **real queries** and show the actual result or the actual failure. Built for Cloudflare Pages with Pages Functions. No database, no framework, and no paid API is required (one optional provider key is documented below).
 
 Repository: <https://github.com/itisuniqueofficial-gh/checker-tools>
 
@@ -18,6 +18,30 @@ Repository: <https://github.com/itisuniqueofficial-gh/checker-tools>
 | IP Lookup | `/ip-lookup/` | `/api/ip` | IPv4/IPv6 classification, PTR, ASN (Team Cymru DNS), RDAP network data |
 | CNAME Checker | `/cname-checker/` | `/api/cname` | Hop-by-hop chain, loop detection, final addresses |
 | DNS Propagation | `/dns-propagation-checker/` | `/api/propagation` | Same query to 5 independent resolvers, answer comparison |
+
+### Checker tools (`/api/check/<id>`)
+
+Every other server tool is defined in `src/catalog/` and served by one route, `GET /api/check/<id>`, with the shared report format (`status`, `headline`, `findings` with severity, evidence and remediation, `sections`, `providers`, `unavailable`, `notes`). The full list with parameters is on `/docs/#checks` and in `/openapi.json`; `/tools/` lists them all.
+
+| Category | Tools | Data source |
+|---|---|---|
+| Website | Redirect, Broken Link, HTTP/2 (TLS ALPN probe), HTTP/3 (Alt-Svc + HTTPS DNS record), Cache, Gzip/Brotli, CORS, TTFB, Uptime, Response | Live requests from Cloudflare through the SSRF guard; raw TLS socket for HTTP/2 |
+| SEO | Meta Tags, Canonical, robots.txt, XML Sitemap Validator, Sitemap URL Extractor, Hreflang, Schema Markup (JSON-LD), Headings, Image Alt, Internal Links, Broken Images, SERP Preview, Keyword Density, Word Counter (browser only) | The live page, robots.txt and sitemap |
+| Security | CSP, Security Headers, HSTS (+ hstspreload.org), Cookies, Mixed Content, DNSSEC, CAA, SPF, DMARC, DKIM, Email Security (+ MTA-STS, TLS-RPT, BIMI), Exposed Files (authorization required), TLS Versions | Live responses, DNS-over-HTTPS, raw TLS handshakes |
+| DNS & Network | Reverse DNS, ASN (RIPEstat, Team Cymru), IP Geolocation (ipwho.is, ipapi.co, ipinfo.io), Subdomains (Cert Spotter, HackerTarget, crt.sh), Reverse IP (HackerTarget), MX, DNSSEC Validator, Domain Expiry (RDAP), IPv6, IP Reputation (SpamCop, UCEPROTECT, PSBL, S5H, Tor exit list, blocklist.de, optional AbuseIPDB), Port Availability (authorization required) | Named providers, shown in every result |
+| AI & Crawler | AI Crawler Access, robots.txt AI Rules, llms.txt, Structured Data, Search Indexability, Googlebot Access, Bingbot Access, Meta Tags (social) Preview | robots.txt, llms.txt, headers and markup |
+
+**Developer tools run only in your browser** (nothing is uploaded or put in the URL): JSON, YAML (js-yaml), XML, HTML structure (own checker: html-validate needs `unsafe-eval`, which the CSP forbids), CSS (css-tree) and JavaScript (acorn, never executed) validators, JWT decoder (signature verified with WebCrypto only when you paste a key), Base64, URL encoder, hashes (SHA via WebCrypto, MD5 labelled legacy), UUID v4/v7, regex tester (runs in a Web Worker with a 1.5 s timeout), timestamp converter, cron parser and HTML entities. Libraries are bundled at build time into same-origin files under `/assets/<hash>/js/vendor/`.
+
+### Configuration (optional)
+
+No variable is required. See `.dev.vars.example`; in production set them as Pages secrets/variables.
+
+| Name | Effect |
+|---|---|
+| `ABUSEIPDB_API_KEY` (secret) | Adds AbuseIPDB to the IP Reputation Checker. Without it that source is shown as "not configured", never as clean. |
+| `SUBREQUEST_BUDGET` | Upstream requests per check (default 45, below the Workers Free limit of 50). On Paid plans raise it so the broken-link, image and sitemap tools cover more per run. |
+
 
 ## Technology
 
@@ -146,6 +170,8 @@ Report vulnerabilities privately through GitHub Security Advisories on this repo
 - **HTTP tools** see what the target returns to an automated client from Cloudflare. Some sites block or vary responses.
 - **Cloudflare-injected scripts:** Web Analytics is enabled on the hosting account and the CSP allows only its beacon. Cloudflare's JavaScript Detections (zone bot protection) also injects an inline script that changes per request; the strict CSP blocks it and browsers log one console message. Silencing it means disabling that Cloudflare setting for the zone, which is the account owner's decision.
 - **Rate limiting** in code is per isolate. Use a WAF rule for hard limits.
+- **Checker tools** see what a target returns to Cloudflare's network. Workers cannot open raw sockets to Cloudflare's own addresses or to port 25, so the TLS, HTTP/2, IPv6 and port tools report those cases as "could not be determined". QUIC (HTTP/3) cannot be tested, only its advertisement. Crawler user agents are sent from Cloudflare, not from Google or Microsoft, so sites that verify crawler IPs answer differently. Free providers (geolocation, subdomains, reverse IP, reputation) have rate limits and incomplete data; Spamhaus refuses public resolvers and is not used.
+- **No guarantees:** SEO and AI tools report technical signals. They cannot show or guarantee indexing, ranking, AI training use or citations.
 - Live integration tests depend on third-party services and can fail when they are down or slow.
 
 ## Contributing
