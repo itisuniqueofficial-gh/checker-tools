@@ -11,6 +11,7 @@ import { SITE } from '../src/core/constants.js';
 import { hubUrl } from '../src/core/tools.js';
 import { assets, renderHub, renderToolsIndex, render404, renderDocs, renderHeaders, renderHome, renderLlms, renderOpenApi, renderPrivacy, renderRobots, renderSitemap, renderToolPage, toolUrl } from './lib/templates.js';
 import { canUseGitDates, lastModified } from './lib/git-dates.js';
+import { buildVendors, vendorFingerprint } from './lib/vendor.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pub = join(root, 'public');
@@ -27,12 +28,16 @@ const listFiles = (dir) => readdirSync(dir).sort().flatMap((n) => { const p = jo
 const hash = createHash('sha256');
 for (const f of listFiles(join(root, 'src'))) hash.update(f.slice(root.length)).update(readFileSync(f));
 hash.update(readFileSync(join(FONT, 'files', FONT_FILE)));
+hash.update(vendorFingerprint());
 const assetHash = hash.digest('hex').slice(0, 10);
 assets.base = `/assets/${assetHash}`;
 // Server-only code (Workers handlers, services, provider adapters, the catalog) is never shipped to browsers.
 const SERVER_ONLY_DIRS = ['styles', 'server', 'services', 'providers', 'catalog'].map((d) => join(root, 'src', d));
 const SERVER_ONLY_FILES = ['api-spec.js', 'tools.js', 'response.js', 'security-headers.js', 'http-util.js', 'x509.js', 'cache.js'].map((f) => join(root, 'src/core', f));
 cpSync(join(root, 'src'), join(pub, assets.base, 'js'), { recursive: true, filter: (src) => !SERVER_ONLY_DIRS.some((d) => src === d || src.startsWith(`${d}/`)) && !SERVER_ONLY_FILES.includes(src) });
+
+// Vendored libraries (client tools) are bundled next to the copied modules: src/core/vendor.js imports ../vendor/<name>.js.
+await buildVendors(join(pub, assets.base, 'js/vendor'));
 
 /** Inline `@import "x.css";` lines recursively, preserving order, so the browser fetches one stylesheet. */
 const bundleCss = (file, seen = new Set()) => {
