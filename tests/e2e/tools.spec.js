@@ -25,15 +25,16 @@ test.describe('every tool returns genuine results', () => {
       // Copy results + copy JSON perform a REAL clipboard write (the Permissions-Policy must keep clipboard-write allowed).
       // navigator.clipboard.readText() is blocked by our Permissions-Policy (clipboard-read=()), so the write is observed through a spy
       // that still calls the original writeText and records whether it succeeded.
+      const settled = (n) => expect.poll(() => page.evaluate((i) => { const c = window.__copies?.[i]; return c ? (c.ok || Boolean(c.error)) : false; }, n), { message: `clipboard write #${n + 1} should settle` }).toBe(true);
       await page.getByRole('button', { name: 'Copy results' }).click();
-      await expect.poll(() => page.evaluate(() => window.__copies?.length)).toBe(1);
+      await settled(0);
       let copies = await page.evaluate(() => window.__copies);
       expect(copies[0].ok, `clipboard write rejected: ${copies[0].error}`).toBe(true);
       expect(copies[0].text.length).toBeGreaterThan(20);
       await page.getByRole('button', { name: 'Copy JSON' }).click();
-      await expect.poll(() => page.evaluate(() => window.__copies?.length)).toBe(2);
+      await settled(1);
       copies = await page.evaluate(() => window.__copies);
-      expect(copies[1].ok).toBe(true);
+      expect(copies[1].ok, `clipboard write rejected: ${copies[1].error}`).toBe(true);
       expect(JSON.parse(copies[1].text).ok).toBe(true);
       await expect(page.locator('#announcer')).toContainText(/Results copied|JSON copied|Results ready/);
       // Clear resets the form and results
