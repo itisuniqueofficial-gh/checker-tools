@@ -1,0 +1,8 @@
+# Cloudflare Pages configuration (used by `wrangler pages dev` and Pages Git integration).
+name = "checker-tools"
+pages_build_output_dir = "public"
+compatibility_date = "2025-12-01"
+
+# No bindings, secrets or environment variables are required.
+# Optional build-time variable (set in the Pages dashboard, not here):
+#   SITE_URL  canonical origin used for canonical links, Open Graph and sitemap.xml

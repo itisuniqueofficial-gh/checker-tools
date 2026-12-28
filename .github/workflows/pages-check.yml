@@ -1,0 +1,48 @@
+name: Pages check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    name: Build and run Pages Functions locally
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build (same command as Cloudflare Pages)
+        run: npm run build
+      - run: npm run check:pages
+      - name: Start wrangler pages dev (bundles the Functions with workerd)
+        run: |
+          npx wrangler pages dev public --port 8788 > wrangler.log 2>&1 &
+          for i in $(seq 1 40); do curl -fs localhost:8788/ >/dev/null && break; sleep 1; done
+          cat wrangler.log
+      - name: Smoke test routes, headers and SSRF blocking
+        run: |
+          set -e
+          curl -fs localhost:8788/ | grep -q "<h1>"
+          for p in dns-checker whois-rdap-lookup dns-records-checker http-headers-checker http-status-checker ssl-certificate-checker nameserver-checker ip-lookup cname-checker dns-propagation-checker; do
+            curl -fs "localhost:8788/$p/" | grep -q "<h1"
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:8788/api/dns?name=bad..name')" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:8788/api/headers?url=http://169.254.169.254/')" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:8788/api/ssl?host=127.0.0.1')" = 400
+          curl -sI localhost:8788/ | grep -i "content-security-policy"
+          curl -s 'localhost:8788/api/dns?name=example.com&type=A' | grep -q '"ok":true'
