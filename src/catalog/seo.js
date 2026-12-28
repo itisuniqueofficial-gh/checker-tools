@@ -12,7 +12,7 @@ export const SEO_TOOLS = [
     fields: [PAGE(), UA()], example: { url: 'https://example.org' }, expect: /title/i, limit: 15,
     about: 'Fetches the page and reads the tags in its HTML head. It checks presence and length of the title and description, noindex directives (meta and X-Robots-Tag), viewport, language, charset, canonical and social tags.',
     limits: ['Reads the HTML sent by the server (first 500 KB); tags added by JavaScript are not seen.', 'Title and description length guidance is approximate because search engines truncate by pixel width.'],
-    related: ['serp-snippet-preview', 'canonical-url-checker', 'meta-tags-preview'],
+    related: ['serp-snippet-preview', 'canonical-url-checker', 'meta-tags-preview', 'word-counter'],
   },
   {
     id: 'canonical-url-checker', short: 'Canonical', icon: 'link', title: 'Canonical URL Checker',
@@ -78,7 +78,7 @@ export const SEO_TOOLS = [
     fields: [PAGE(), UA()], example: { url: 'https://www.iana.org/domains/reserved' }, expect: /heading/i, limit: 20,
     about: 'Lists every h1–h6 in the HTML in order and checks it against accessibility and SEO guidance.',
     limits: ['Headings rendered by JavaScript are not seen.', 'ARIA role="heading" elements are not included.'],
-    related: ['meta-tag-checker', 'image-alt-checker', 'internal-link-checker'],
+    related: ['meta-tag-checker', 'image-alt-checker', 'internal-link-checker', 'word-counter'],
   },
   {
     id: 'image-alt-checker', short: 'Image alt', icon: 'image', title: 'Image Alt Text Checker',
@@ -115,7 +115,7 @@ export const SEO_TOOLS = [
     fields: [PAGE(), UA()], example: { url: 'https://www.iana.org/domains/reserved' }, expect: /preview/i, limit: 20,
     about: 'Builds an approximate search result from the tags your page supplies.',
     limits: ['An approximation only: search engines truncate by pixel width and often rewrite titles and descriptions.', 'No ranking or position is implied.'],
-    related: ['meta-tag-checker', 'meta-tags-preview', 'canonical-url-checker'],
+    related: ['meta-tag-checker', 'meta-tags-preview', 'canonical-url-checker', 'word-counter'],
   },
   {
     id: 'keyword-density-checker', short: 'Keyword density', icon: 'chart-simple', title: 'Keyword Density Checker',
@@ -135,6 +135,6 @@ export const SEO_TOOLS = [
     example: { text: 'Checker Tools counts words. It also estimates reading time.' }, expect: /words/i,
     about: 'Counts words, characters (with and without spaces), sentences, paragraphs and lines, and estimates reading and speaking time at 238 and 150 words per minute.',
     limits: ['Words are runs of letters and digits; languages written without spaces (Chinese, Japanese, Thai) are not segmented.', 'Reading time is an average, not a measurement.'],
-    related: ['keyword-density-checker', 'html-entities', 'serp-snippet-preview'],
+    related: ['keyword-density-checker', 'serp-snippet-preview', 'heading-structure-checker'],
   },
 ];

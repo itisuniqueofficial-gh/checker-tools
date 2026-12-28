@@ -118,7 +118,7 @@ test.describe('desktop tools menu (1440px)', () => {
     await expect(panel.locator('[aria-current="page"]')).toHaveText('DNS');
     const links = await panel.locator('a').count();
     const active = CATEGORIES.filter((c) => toolsInCategory(c.id).length);
-    expect(links).toBe(active.reduce((n, c) => n + featuredInCategory(c.id).length + 1, 0) + 3); // featured tools + one 'all tools' link per category + 3 resources
+    expect(links).toBe(active.reduce((n, c) => n + featuredInCategory(c.id).length + 1, 0) + 4); // featured tools + one 'all tools' link per category + 4 resources (all tools, docs, privacy, llms.txt)
   });
 
   test('keyboard: Enter/Space open, Tab enters the menu, Escape closes and restores focus, Tab away closes', async ({ page }) => {
@@ -157,8 +157,10 @@ test.describe('desktop tools menu (1440px)', () => {
 
   test('the header link and logo work without opening the menu', async ({ page }) => {
     await page.goto('/privacy/');
-    await page.click('.header-link');
+    await page.click('.header-link[href="/docs/"]');
     await expect(page).toHaveURL(/\/docs\/$/);
+    await page.click('.header-link[href="/tools/"]');
+    await expect(page).toHaveURL(/\/tools\/$/);
     await page.click('.brand');
     await expect(page).toHaveURL(/\/$/);
   });

@@ -35,7 +35,9 @@ test('every tool has a category, notes, related links and a client module', () =
     if (t.mode !== 'client') assert.ok(API.some((a) => a.tool === t.id) || t.id === 'records', `${t.id} has an API entry (records reuses /api/dns)`);
     else assert.ok(!API.some((a) => a.tool === t.id), `${t.id} runs in the browser and must not have an API entry`);
   }
-  for (const c of CATEGORIES) assert.ok(TOOLS.some((t) => t.category === c.id), `${c.id} not empty`);
+  // A category without tools must not be published (no hub page, menu group or footer link); one with tools must be.
+  const home = renderHome(SITE);
+  for (const c of CATEGORIES) assert.equal(home.includes(`href="/${c.path}/"`), TOOLS.some((t) => t.category === c.id), `${c.id} published iff it has tools`);
 });
 
 test('API spec matches the function files and limits', () => {

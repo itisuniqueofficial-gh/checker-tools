@@ -20,8 +20,9 @@ test.describe('every tool returns genuine results', () => {
       await expect(page.locator('#results')).toHaveAttribute('data-state', 'result');
       await expect(page.locator('#results')).toContainText(tc.expect);
       expect(await page.locator('#submit-btn').isDisabled()).toBe(false);
-      // share link reproduces the check
-      expect(page.url()).toContain('?');
+      // share link reproduces a server check; browser-only tools never put user input in the URL
+      if (tc.client) expect(page.url()).not.toContain('?');
+      else expect(page.url()).toContain('?');
       // Copy results + copy JSON perform a REAL clipboard write (the Permissions-Policy must keep clipboard-write allowed).
       // navigator.clipboard.readText() is blocked by our Permissions-Policy (clipboard-read=()), so the write is observed through a spy
       // that still calls the original writeText and records whether it succeeded.
@@ -35,7 +36,10 @@ test.describe('every tool returns genuine results', () => {
       await settled(1);
       copies = await page.evaluate(() => window.__copies);
       expect(copies[1].ok, `clipboard write rejected: ${copies[1].error}`).toBe(true);
-      expect(JSON.parse(copies[1].text).ok).toBe(true);
+      const json = JSON.parse(copies[1].text);
+      if (tc.legacy) expect(json.ok).toBe(true);
+      else expect(['pass', 'warn', 'fail', 'info']).toContain(json.status); // shared report format
+      if (!tc.legacy) expect(json.headline.length).toBeGreaterThan(10);
       await expect(page.locator('#announcer')).toContainText(/Results copied|JSON copied|Results ready/);
       // Clear resets the form and results
       await page.click('#clear-btn');

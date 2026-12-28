@@ -207,8 +207,8 @@ export function renderToolPage(tool, siteUrl) {
     <h1 class="page-title">${icon(tool.icon)}<span>${esc(tool.title)}</span></h1>
     <p class="page-description">${esc(tool.description)}</p>
   </header>
-  ${clientNote}<section class="tool-panel" aria-label="${esc(tool.title)} form">
-    <form id="tool-form" class="tool-form" novalidate${example}>
+  <section class="tool-panel" aria-label="${esc(tool.title)} form">
+    ${clientNote}<form id="tool-form" class="tool-form" novalidate${example}>
       ${tool.fields.map((f) => field(f)).join('\n      ')}
       <div class="actions">
         <button type="submit" class="btn btn-primary" id="submit-btn">${icon('magnifying-glass')}<span>${esc(tool.action || 'Check')}</span></button>

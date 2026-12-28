@@ -53,9 +53,11 @@ test('validateFields ignores unknown parameters and applies defaults', () => {
   assert.equal(validateFields(fields, (n) => ({ url: 'a.test', ua: '<script>' })[n]).ok, false, 'arbitrary user agents are rejected');
 });
 
-test('catalog: six categories, all populated, unique ids and paths', () => {
+test('catalog: six categories; empty ones are never published; unique ids and paths', async () => {
   assert.deepEqual(CATEGORIES.map((c) => c.id), ['website', 'seo', 'security', 'network', 'developer', 'crawler']);
-  for (const c of CATEGORIES) assert.ok(toolsInCategory(c.id).length >= 1, c.id);
+  const { ACTIVE_CATEGORIES } = await import('../../scripts/lib/templates.js');
+  for (const c of CATEGORIES) assert.equal(ACTIVE_CATEGORIES.includes(c), toolsInCategory(c.id).length >= 1, `${c.id}: a hub, menu group and footer link exist only when the category has tools`);
+  for (const id of ['website', 'seo', 'security', 'network', 'crawler']) assert.ok(toolsInCategory(id).length >= 8, id);
   assert.equal(new Set(TOOLS.map((t) => t.id)).size, TOOLS.length);
   assert.equal(new Set(TOOLS.map((t) => t.path)).size, TOOLS.length);
   for (const c of CATEGORIES) assert.ok(featuredInCategory(c.id).length <= 6);
