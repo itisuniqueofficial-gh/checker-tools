@@ -185,14 +185,17 @@ function field(f) {
 
 const GENERIC_MODULES = ['tools/generic.js', 'components/report-view.js', 'core/report.js', 'core/field-validation.js', 'core/validators.js', 'core/api-client.js', 'core/error-handler.js', 'core/dom.js', 'components/loading.js', 'components/notifications.js', 'components/navigation.js', 'components/alert.js'];
 
-const toolCard = (t) => `<li class="tool-card"><a href="${toolUrl(t)}">${icon(t.icon)}<h3>${esc(t.title)}</h3><p>${esc(t.summary)}</p></a></li>`;
+/** The one tool-list component: icon, title and a one-line description. `attrs` adds e.g. data-search on the tools index. */
+const card = ({ href, iconName, title, text, attrs = '' }) => `<li class="tool-card"${attrs}><a href="${href}">${icon(iconName)}<h3>${esc(title)}</h3><p>${esc(text)}</p></a></li>`;
+const toolCard = (t, attrs) => card({ href: toolUrl(t), iconName: t.icon, title: t.title, text: t.summary, attrs });
+const categoryCard = (c) => card({ href: hubUrl(c), iconName: c.icon, title: c.title, text: c.summary });
 
 export function renderToolPage(tool, siteUrl) {
   const notes = TOOL_NOTES[tool.id];
   const category = CATEGORIES.find((c) => c.id === tool.category);
   const path = toolUrl(tool);
   const crumbItems = [{ name: 'Home', href: '/' }, { name: category.title, href: hubUrl(category) }, { name: tool.title, href: path }];
-  const related = TOOL_RELATED[tool.id].map((r) => { const t = toolById(r.id); return `<li><a href="${toolUrl(t)}">${esc(r.text)}</a><span class="text-muted">${esc(t.title)}</span></li>`; }).join('');
+  const related = TOOL_RELATED[tool.id].map((r) => { const t = toolById(r.id); return card({ href: toolUrl(t), iconName: t.icon, title: t.title, text: r.text }); }).join('');
   const api = API.find((a) => a.tool === tool.id);
   const apiNote = api ? `      <p>Developers can call this tool over HTTP: see <a href="${api.path.startsWith('/api/check/') ? '/docs/#checks' : `/docs/#${api.id}`}">the <code>${esc(api.path)}</code> endpoint documentation</a>.</p>\n` : '';
   const title = `${tool.title} | ${SITE.name}`;
@@ -229,10 +232,10 @@ export function renderToolPage(tool, siteUrl) {
       <h3>Limitations</h3>
       <ul>${notes.limits.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
 ${apiNote}    </section>
-    <section class="prose" aria-labelledby="related-h">
+    <section aria-labelledby="related-h">
       <h2 id="related-h">Related tools</h2>
-      <ul class="related-list">${related}</ul>
-      <p><a href="${hubUrl(category)}">Back to all ${esc(category.title)}</a></p>
+      <ul class="tool-grid">${related}</ul>
+      <p class="section-footer"><a href="${hubUrl(category)}">Back to all ${esc(category.title)}</a></p>
     </section>
   </div>
 </main>
@@ -248,7 +251,7 @@ export function renderHub(category, siteUrl) {
   const path = hubUrl(category);
   const tools = toolsInCategory(category.id);
   const crumbItems = [{ name: 'Home', href: '/' }, { name: category.title, href: path }];
-  const others = ACTIVE_CATEGORIES.filter((c) => c.id !== category.id).map((c) => `<li><a href="${hubUrl(c)}">${esc(c.title)}</a><span class="text-muted">${esc(c.summary)}</span></li>`).join('');
+  const others = ACTIVE_CATEGORIES.filter((c) => c.id !== category.id).map(categoryCard).join('');
   const title = `${category.title}: ${plural(tools.length, 'free checker')} | ${SITE.name}`;
   const itemList = { '@type': 'ItemList', '@id': `${siteUrl}${path}#tools`, numberOfItems: tools.length, itemListElement: tools.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.title, url: `${siteUrl}${toolUrl(t)}` })) };
   const body = `${nav(null)}
@@ -258,15 +261,15 @@ export function renderHub(category, siteUrl) {
     <h1 class="page-title">${icon(category.icon)}<span>${esc(category.title)}</span></h1>
     <p class="page-description">${esc(category.description)}</p>
   </header>
-  <section class="prose" aria-labelledby="intro-h"><h2 id="intro-h">About these tools</h2><p>${esc(category.intro)}</p></section>
   <section class="page-section" aria-labelledby="list-h">
     <h2 id="list-h" class="section-title">${plural(tools.length, 'tool')} in this category</h2>
-    <ul class="tool-grid">${tools.map(toolCard).join('')}</ul>
+    <ul class="tool-grid">${tools.map((t) => toolCard(t)).join('')}</ul>
   </section>
-  <section class="prose page-section" aria-labelledby="others-h">
-    <h2 id="others-h">Other tool categories</h2>
-    <ul class="related-list">${others}</ul>
-    <p>Looking for something specific? <a href="/tools/">Search all ${TOOLS.length} tools</a>.</p>
+  <section class="prose page-section" aria-labelledby="intro-h"><h2 id="intro-h">About these tools</h2><p>${esc(category.intro)}</p></section>
+  <section class="page-section" aria-labelledby="others-h">
+    <h2 id="others-h" class="section-title">Other tool categories</h2>
+    <ul class="tool-grid">${others}</ul>
+    <p class="section-footer">Looking for something specific? <a href="/tools/">Search all ${TOOLS.length} tools</a>.</p>
   </section>
 </main>
 ${footer()}`;
@@ -283,7 +286,7 @@ export function renderToolsIndex(siteUrl) {
   const desc = `Browse and search all ${TOOLS.length} Checker Tools: website, SEO, security, DNS and network, developer and AI crawler checkers that return real results.`;
   const sections = ACTIVE_CATEGORIES.map((c) => `<section aria-labelledby="idx-${c.id}-h" class="page-section tool-index-group" data-group>
     <h2 id="idx-${c.id}-h" class="section-title"><a href="${hubUrl(c)}">${esc(c.title)}</a></h2>
-    <ul class="tool-list">${toolsInCategory(c.id).map((t) => `<li data-search="${esc(`${t.title} ${t.summary} ${c.short}`.toLowerCase())}"><a href="${toolUrl(t)}">${icon(t.icon)}<span class="tool-list-title">${esc(t.title)}</span></a><span class="text-muted">${esc(t.summary)}</span></li>`).join('')}</ul>
+    <ul class="tool-grid">${toolsInCategory(c.id).map((t) => toolCard(t, ` data-search="${esc(`${t.title} ${t.summary} ${c.short}`.toLowerCase())}"`)).join('')}</ul>
   </section>`).join('\n  ');
   const body = `${nav(null)}
 <main id="main" class="container page" tabindex="-1">
@@ -311,8 +314,8 @@ ${footer()}`;
 export function renderHome(siteUrl) {
   const sections = ACTIVE_CATEGORIES.map((c) => `<section aria-labelledby="${c.id}-h" id="${c.id}" class="page-section">
     <h2 id="${c.id}-h" class="section-title"><a href="${hubUrl(c)}">${esc(c.title)}</a></h2>
-    <p class="text-muted">${esc(c.summary)}</p>
-    <ul class="tool-chips">${toolsInCategory(c.id).map((t) => `<li><a href="${toolUrl(t)}">${icon(t.icon)}<span>${esc(t.title)}</span></a></li>`).join('')}</ul>
+    <p class="section-intro">${esc(c.summary)}</p>
+    <ul class="tool-grid">${toolsInCategory(c.id).map((t) => toolCard(t)).join('')}</ul>
   </section>`).join('\n  ');
   const desc = `${SITE.description} Every result comes from a live query.`;
   const body = `${nav(null)}

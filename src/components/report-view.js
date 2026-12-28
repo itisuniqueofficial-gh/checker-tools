@@ -63,5 +63,5 @@ export function renderReport(report) {
     nodes.push(block('Data sources', h('ul', { class: 'plain-list' }, report.providers.map((p) => h('li', {}, h('strong', {}, p.name), p.status ? ` (${p.status})` : '', p.note ? `: ${p.note}` : '')))));
   }
   for (const n of report.notes || []) nodes.push(h('p', { class: 'result-meta' }, n));
-  return h('div', {}, nodes);
+  return h('div', { class: 'report' }, nodes);
 }

@@ -13,7 +13,7 @@ test.describe('shared CSS architecture', () => {
       const info = await page.evaluate(() => ({
         sheets: [...document.styleSheets].map((s) => s.href),
         inlineStyles: document.querySelectorAll('[style], style').length,
-        tokens: ['--color-primary', '--color-text', '--space-4', '--radius-md', '--font-body', '--z-header', '--container-width', '--focus-width', '--transition-fast'].filter((t) => !getComputedStyle(document.documentElement).getPropertyValue(t).trim()),
+        tokens: ['--color-accent', '--color-text', '--color-border', '--space-4', '--space-12', '--radius', '--font-body', '--font-size-base', '--z-header', '--gutter', '--measure', '--focus-width'].filter((t) => !getComputedStyle(document.documentElement).getPropertyValue(t).trim()),
         importRules: [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => r.type === CSSRule.IMPORT_RULE).length,
       }));
       expect(info.sheets, route).toHaveLength(1);
@@ -235,7 +235,7 @@ test.describe('states and feedback', () => {
     await page.fill('[name=name]', 'example.com');
     await page.click('#submit-btn');
     await expect(page.locator('#results')).toHaveAttribute('data-state', 'loading');
-    await expect(page.locator('#results .spinner')).toBeVisible();
+    await expect(page.locator('#results .loading-bar')).toBeVisible();
     await expect(page.locator('#results [role=status]')).toContainText(/Running/);
     await expect(page.locator('#submit-btn')).toBeDisabled();
     await expect(page.locator('#submit-btn')).toHaveAttribute('aria-busy', 'true');

@@ -78,10 +78,10 @@ async function run() {
     }
     const text = reportToText(report);
     const csv = reportToCsv(report);
-    const download = csv ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => saveCsv(csv) }, icon('download'), h('span', {}, 'Download CSV')) : null;
+    const download = csv ? h('button', { type: 'button', class: 'btn', onclick: () => saveCsv(csv) }, icon('download'), h('span', {}, 'Download CSV')) : null;
     const tools = h('div', { class: 'result-tools' },
-      h('button', { type: 'button', class: 'btn btn-sm', onclick: () => copyText(text, 'Results copied') }, icon('copy'), h('span', {}, 'Copy results')),
-      h('button', { type: 'button', class: 'btn btn-sm', onclick: () => copyText(JSON.stringify(report, null, 2), 'JSON copied') }, icon('code'), h('span', {}, 'Copy JSON')),
+      h('button', { type: 'button', class: 'btn', onclick: () => copyText(text, 'Results copied') }, icon('copy'), h('span', {}, 'Copy results')),
+      h('button', { type: 'button', class: 'btn', onclick: () => copyText(JSON.stringify(report, null, 2), 'JSON copied') }, icon('code'), h('span', {}, 'Copy JSON')),
       download);
     setState('result', tools, renderReport(report));
     if (mode !== 'client' || parsed.values.__share !== false) {

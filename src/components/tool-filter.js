@@ -1,7 +1,7 @@
 // Progressive enhancement for /tools/: filters the tool list as the user types. Without JavaScript the full list stays visible.
 const input = document.getElementById('tool-filter');
 if (input) {
-  const items = [...document.querySelectorAll('.tool-list li[data-search]')];
+  const items = [...document.querySelectorAll('.tool-grid li[data-search]')];
   const groups = [...document.querySelectorAll('[data-group]')];
   const status = document.getElementById('tool-filter-status');
   const empty = document.getElementById('tool-filter-empty');

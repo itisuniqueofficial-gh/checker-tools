@@ -1,4 +1,4 @@
-/* Self-hosted Inter (variable, latin subset). A metric-matched fallback keeps layout stable while it loads. */
+/* Self-hosted Inter (variable, latin subset) with a metric-matched fallback so layout does not shift while it loads. */
 @font-face {
   font-family: "Inter";
   font-style: normal;
@@ -21,19 +21,8 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: var(--font-heading);
-  /* `anywhere` (unlike break-word) also lowers min-content, so headings can shrink inside grid/flex parents */
+  /* `anywhere` also lowers min-content, so long headings can shrink inside grid and flex parents */
   overflow-wrap: anywhere;
-}
-
-.page-title > span {
-  min-width: 0;
-}
-
-.page-title .icon {
-  flex: none;
-  color: var(--color-primary);
-  font-size: 0.8em;
 }
 
 h1,
@@ -47,11 +36,13 @@ h1,
   letter-spacing: var(--letter-spacing-tight);
 }
 
-.page-description {
-  max-width: 52rem;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-lead);
-  line-height: var(--line-height-loose);
+.page-title > span {
+  min-width: 0;
+}
+
+.page-title .icon {
+  color: var(--color-accent);
+  font-size: 0.8em;
 }
 
 h2,
@@ -59,22 +50,12 @@ h2,
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-snug);
-  letter-spacing: var(--letter-spacing-snug);
 }
 
-h3,
-.subsection-title {
+h3 {
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-snug);
-}
-
-.eyebrow {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: var(--letter-spacing-wide);
-  text-transform: uppercase;
 }
 
 p {
@@ -86,34 +67,36 @@ p:last-child {
 }
 
 a {
-  color: var(--color-primary);
+  color: var(--color-accent);
   text-underline-offset: 0.2em;
 }
 
 a:hover {
-  color: var(--color-primary-hover);
-}
-
-code,
-.mono {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-mono);
+  color: var(--color-accent-hover);
 }
 
 code {
-  padding: 0 0.3em;
+  padding: 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
-  background: var(--color-surface-muted);
-  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border-radius: var(--radius);
 }
 
 .text-muted {
   color: var(--color-text-muted);
 }
 
-/* Long-form text: readable measure, consistent rhythm. */
+/* Long-form text keeps a readable line length (about 75 characters). */
+.page-description,
 .prose {
-  max-width: 56rem;
+  max-width: var(--measure);
+}
+
+.page-description {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-lg);
 }
 
 .prose > * + * {
@@ -126,7 +109,7 @@ code {
 
 .prose ul,
 .prose ol {
-  padding-inline-start: 1.25rem;
+  padding-inline-start: var(--space-6);
 }
 
 .prose li + li {

@@ -1,30 +1,38 @@
 /*
- * Viewport breakpoints, mobile-first. Every min-width media query in the project lives here so
- * they cannot conflict. Component base styles describe the narrowest layout.
- * sm 40rem (large phones) · md 56rem (tablets landscape, dropdown menu) · lg 72rem · xl 96rem
+ * Every min-width media query lives here (mobile first; base styles describe 320px).
+ * sm 40rem: 2-column tool grid · md 48rem: tablet gutter, inline forms · lg 64rem: desktop gutter, 3 columns,
+ * dropdown menu · xl 90rem: 4 columns.
  */
 @media (min-width: 40rem) {
-  .menu-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  }
-
-  .menu-list {
-    grid-template-columns: 1fr;
+  .tool-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .header-link {
     display: inline-flex;
   }
 
+  .footer-bottom {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    align-items: center;
+  }
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --gutter: var(--space-6);
+  }
+
   .tool-panel {
-    padding: var(--space-5);
+    padding: var(--space-6);
   }
 
   .tool-form {
+    display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    display: flex;
-    gap: var(--space-4) var(--space-5);
+    gap: var(--space-4) var(--space-6);
   }
 
   .field {
@@ -45,38 +53,36 @@
     flex: 0 0 auto;
   }
 
-  .footer-bottom {
-    grid-template-columns: 1fr auto;
-    gap: var(--space-4);
-    align-items: center;
+  .menu-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
+
+  .menu-list {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (min-width: 56rem) {
-  /* the tools menu becomes an overlay dropdown under the header */
+@media (min-width: 64rem) {
+  :root {
+    --gutter: var(--space-8);
+  }
+
+  .tool-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* the menu becomes a dropdown over the content, separated by a border (no shadow) */
   .js .menu-panel {
     position: absolute;
     inset-inline: 0;
     top: 100%;
     z-index: var(--z-dropdown);
-    box-shadow: var(--shadow-popover);
-    border-block-end: var(--border);
-  }
-
-  .tool-docs {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: var(--space-10);
+    border-block-end: var(--border-strong);
   }
 }
 
-@media (min-width: 72rem) {
-  .menu-grid {
-    gap: var(--space-4) var(--space-6);
-  }
-}
-
-@media (min-width: 96rem) {
-  :root {
-    --container-width: 80rem;
+@media (min-width: 90rem) {
+  .tool-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

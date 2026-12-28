@@ -1,16 +1,16 @@
 /*
- * Data tables. Below 44rem of *available* width (a container query, not a viewport query, so a
- * narrow results panel on a wide screen also adapts) rows become labelled blocks. From 44rem they are
- * real tables. Explicit ARIA roles are added in markup so the stacked form keeps table semantics.
+ * Data tables. Below 44rem of *available* width (a container query, so a narrow results panel on a wide screen
+ * also adapts) rows stack into labelled blocks; from 44rem they are real tables. ARIA roles in the markup keep the
+ * table semantics when stacked. The wrapper scrolls horizontally if a table is still wider than its box.
  */
 .table-wrap {
   width: 100%;
+  overflow-x: auto;
   container-type: inline-size;
 }
 
 .data-table {
   width: 100%;
-  font-size: 0.9375rem;
 }
 
 .data-table caption {
@@ -47,9 +47,9 @@
 
 .data-table td {
   display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
+  grid-template-columns: 6rem minmax(0, 1fr);
   gap: var(--space-2);
-  padding: 2px var(--space-2);
+  padding: var(--space-1) 0;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
@@ -57,7 +57,7 @@
 .data-table td::before {
   color: var(--color-text-muted);
   font-family: var(--font-body);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   content: attr(data-label);
 }
@@ -68,7 +68,7 @@
 
 .cell-code {
   font-family: var(--font-mono);
-  font-size: var(--font-size-mono);
+  font-size: var(--font-size-sm);
 }
 
 .cell-num,
@@ -80,11 +80,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* table layout when there is room */
 @container (min-width: 44rem) {
   .data-table {
     display: table;
-    width: 100%;
   }
 
   .data-table thead {
@@ -122,6 +120,7 @@
 
   .data-table th {
     color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);
     white-space: nowrap;
     background: var(--color-surface);
@@ -137,10 +136,5 @@
 
   .data-table tbody tr:last-child td {
     border-block-end: 0;
-  }
-
-  .data-table td.cell-num,
-  .data-table td.cell-nowrap {
-    white-space: nowrap;
   }
 }

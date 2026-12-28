@@ -1,3 +1,23 @@
 {
-  "extends": ["stylelint-config-recommended"]
+  "extends": ["stylelint-config-recommended"],
+  "rules": {
+    "declaration-no-important": true,
+    "selector-max-id": 0,
+    "color-no-hex": true,
+    "color-named": "never",
+    "property-disallowed-list": ["box-shadow", "text-shadow", "transition", "backdrop-filter", "filter"],
+    "function-disallowed-list": ["linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "rgb", "rgba", "hsl", "hsla"],
+    "declaration-property-value-allowed-list": {
+      "/^(margin|padding)(-.+)?$/": ["/^(0|auto|var\\(--(space-(1|2|3|4|6|8|12)|gutter)\\))( (0|auto|var\\(--(space-(1|2|3|4|6|8|12)|gutter)\\)))*$/"],
+      "/^(gap|row-gap|column-gap)$/": ["/^(0|var\\(--space-(1|2|3|4|6|8|12)\\))( (0|var\\(--space-(1|2|3|4|6|8|12)\\)))?$/"],
+      "/^border(-.+)?-radius$/": ["0", "var(--radius)"],
+      "font-size": ["/^var\\(--font-size-[a-z]+\\)$/", "/^[0-9.]+em$/"]
+    }
+  },
+  "overrides": [
+    {
+      "files": ["src/styles/variables.css"],
+      "rules": { "color-no-hex": null, "declaration-property-value-allowed-list": null }
+    }
+  ]
 }

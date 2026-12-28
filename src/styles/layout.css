@@ -1,15 +1,13 @@
-/* Page skeleton: one centred container, consistent vertical rhythm, header / main / footer. */
+/* Page skeleton: full-width container with a responsive gutter; header, main and footer; sections separated by a border. */
 .container {
   width: 100%;
-  max-width: calc(var(--container-width) + 2 * var(--container-gutter));
-  margin-inline: auto;
-  padding-inline: var(--container-gutter);
+  padding-inline: var(--gutter);
 }
 
 .page {
   flex: 1;
   min-width: 0;
-  padding-block: var(--space-4) var(--space-10);
+  padding-block: var(--space-6) var(--space-12);
 }
 
 .page:focus {
@@ -19,39 +17,56 @@
 .page-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
+  gap: var(--space-3);
+  padding-block-end: var(--space-6);
   margin-block-end: var(--space-6);
+  border-block-end: var(--border);
 }
 
 .page-section {
+  padding-block-start: var(--space-8);
   margin-block-start: var(--space-8);
+  border-block-start: var(--border);
 }
 
+.page-header + .page-section {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.section-title {
+  margin-block-end: var(--space-4);
+}
+
+.section-intro {
+  max-width: var(--measure);
+  margin-block-end: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+/* Footer */
 .site-footer {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-  background: var(--color-background);
   border-block-start: var(--border);
 }
 
 .footer-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  gap: var(--space-6) var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-6);
   padding-block: var(--space-8) var(--space-6);
 }
 
 .footer-title {
   margin-block-end: var(--space-2);
   color: var(--color-text);
-  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
 }
 
 .footer-links {
   display: grid;
   gap: var(--space-1);
-  padding: 0;
   list-style: none;
 }
 
@@ -62,16 +77,16 @@
 }
 
 .footer-links a:hover {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .footer-bottom {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   padding-block: var(--space-4);
   border-block-start: var(--border);
 }
 
-.footer-bottom p {
-  margin: 0;
+.section-footer {
+  margin-block-start: var(--space-4);
 }
