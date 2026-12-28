@@ -1,0 +1,29 @@
+name: Live security headers
+
+# Verifies the headers the PRODUCTION site really sends (including anything the Cloudflare zone adds or overrides).
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Base URL to verify
+        default: https://checker.itisuniqueofficial.com
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify production headers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Verify headers over HTTPS
+        run: node scripts/verify-headers.js "${{ github.event.inputs.url || 'https://checker.itisuniqueofficial.com' }}"

@@ -23,11 +23,13 @@
     "test:security": "node --test \"tests/security/**/*.test.js\"",
     "test:integration": "node --test --test-concurrency=1 \"tests/integration/**/*.test.js\"",
     "audit": "npm audit --audit-level=high",
-    "verify": "npm run check:syntax && npm run lint && npm run test:unit && npm run test:security && npm run build && npm run check:pages && npm run check:html && npm run check:css && npm run check:seo",
+    "verify": "npm run check:syntax && npm run lint && npm run test:unit && npm run test:security && npm run build && npm run check:pages && npm run check:html && npm run check:css && npm run check:headers && npm run check:seo",
     "check:html": "html-validate \"public/**/*.html\"",
     "check:css": "stylelint \"src/styles/*.css\"",
     "check:seo": "node scripts/check-seo.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check:headers": "node scripts/check-headers.js",
+    "verify:headers": "node scripts/verify-headers.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

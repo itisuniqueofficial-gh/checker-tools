@@ -48,3 +48,5 @@ jobs:
           curl -fs localhost:8788/ | grep -q 'id="tools-menu"'
           curl -sI localhost:8788/ | grep -i "content-security-policy"
           curl -s 'localhost:8788/api/dns?name=example.com&type=A' | grep -q '"ok":true'
+      - name: Verify security headers on real HTTP responses (documents, assets, files, API)
+        run: node scripts/verify-headers.js http://localhost:8788
