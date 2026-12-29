@@ -3,7 +3,7 @@
 // invalid parent/child combinations, duplicate ids and attributes, obsolete elements, missing document essentials).
 // It never builds a DOM and never executes anything, so it runs in browsers, workers and Node.
 // (The full html-validate package was evaluated and rejected: its schema compiler needs eval, which the site CSP forbids.)
-import { positionOf } from './source-pos.js';
+import { lineStarts, positionIn } from './source-pos.js';
 
 const VOID = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
 const RAW_TEXT = new Set(['script', 'style']);
@@ -33,25 +33,34 @@ const BOOLEAN = new Set('allowfullscreen async autofocus autoplay checked contro
  */
 export function checkHtml(html) {
   const issues = [];
-  const add = (severity, rule, message, at) => issues.push({ severity, rule, message, at, ...positionOf(html, at) });
+  // A line table makes each issue's position a binary search; rescanning the text per issue is quadratic on inputs with many issues.
+  const starts = lineStarts(html);
+  const pos = (at) => positionIn(starts, html.length, at);
+  const add = (severity, rule, message, at) => issues.push({ severity, rule, message, at, ...pos(at) });
   const ids = new Map();
   const labelFor = [];
   const stats = { elements: 0, comments: 0, maxDepth: 0, forms: 0, images: 0, links: 0, scripts: 0, doctype: null, hasHtml: false, hasHead: false, hasBody: false, title: null, lang: null, charset: false };
   const stack = []; // open elements { name, at, foreign }
+  // Counters kept next to the stack so "is an <a> open?" and "are we inside SVG?" are O(1). Scanning the stack on every
+  // start tag made deeply nested input quadratic (60,000 nested divs took about a minute).
+  const openCount = new Map();
+  let foreignOpen = 0;
+  const push = (el) => { stack.push(el); openCount.set(el.name, (openCount.get(el.name) ?? 0) + 1); if (el.foreign) foreignOpen++; };
+  const pop = () => { const el = stack.pop(); openCount.set(el.name, openCount.get(el.name) - 1); if (el.foreign) foreignOpen--; return el; };
+  const strayText = []; // text outside any element; only a problem in a full document, which is known at the end
   let i = 0;
   const n = html.length;
   let sawDoctype = false;
   let titleAt = -1;
   let rootCount = 0;
-  const parentNames = () => stack.map((s) => s.name);
 
   // Pops stack entries down to (and including) index `to`; entries that are not allowed to end implicitly are errors.
   const closeTo = (to, byEndTag) => {
     while (stack.length > to + 1) {
-      const el = stack.pop();
-      if (!el.foreign && !OPTIONAL_END.has(el.name)) add('error', 'unclosed-element', `<${el.name}> is not closed before ${byEndTag ? `</${byEndTag}>` : 'the end of its parent'}.`, el.at);
+      const el = pop();
+      if (el.foreign || !OPTIONAL_END.has(el.name)) add('error', 'unclosed-element', `<${el.name}> is not closed before ${byEndTag ? `</${byEndTag}>` : 'the end of its parent'}.`, el.at);
     }
-    stack.pop();
+    pop();
   };
 
   while (i < n) {
@@ -63,7 +72,7 @@ export function checkHtml(html) {
       for (const m of text.matchAll(/&([A-Za-z][A-Za-z0-9]*)(?![A-Za-z0-9;])/g)) {
         if (m[1].length > 1) add('warning', 'ambiguous-ampersand', `"&${m[1]}" has no closing ";". Write &amp; for a literal ampersand.`, i + m.index);
       }
-      if (!stack.length && text.trim()) add('warning', 'text-outside-root', 'Text outside any element.', i + text.search(/\S/));
+      if (!stack.length && text.trim()) strayText.push(i + text.search(/\S/));
       i = end;
       continue;
     }
@@ -76,7 +85,7 @@ export function checkHtml(html) {
     }
     if (html.startsWith('<![CDATA[', i)) {
       const end = html.indexOf(']]>', i);
-      if (stack.every((s) => !s.foreign)) add('error', 'cdata-in-html', 'CDATA sections are only allowed in SVG and MathML, not in HTML content.', i);
+      if (!foreignOpen) add('error', 'cdata-in-html', 'CDATA sections are only allowed in SVG and MathML, not in HTML content.', i);
       i = end === -1 ? n : end + 3;
       continue;
     }
@@ -110,7 +119,7 @@ export function checkHtml(html) {
       i += m[0].length;
       if (VOID.has(name)) { add('error', 'void-end-tag', `</${name}> is not allowed: <${name}> is a void element and has no end tag.`, at); continue; }
       let idx = -1;
-      for (let k = stack.length - 1; k >= 0; k--) if (stack[k].name === name) { idx = k; break; }
+      if (openCount.get(name) > 0) for (let k = stack.length - 1; k >= 0; k--) if (stack[k].name === name) { idx = k; break; }
       if (idx === -1) {
         if (name === 'p') add('error', 'stray-end-tag', 'Unexpected </p> with no open <p> (a browser would insert an empty paragraph).', at);
         else add('error', 'stray-end-tag', `Unexpected </${name}>: there is no open <${name}> to close.`, at);
@@ -170,7 +179,7 @@ export function checkHtml(html) {
     }
     if (!closed) { if (!aborted) add('error', 'unclosed-tag', `The <${name}> tag is not closed with ">".`, tagAt); break; }
 
-    const foreign = stack.some((s) => s.foreign) || name === 'svg' || name === 'math';
+    const foreign = foreignOpen > 0 || name === 'svg' || name === 'math';
     stats.elements++;
 
     // Attributes
@@ -187,7 +196,7 @@ export function checkHtml(html) {
       if (id.value === null || id.value === '') add('error', 'empty-id', 'The id attribute must not be empty.', id.at);
       else if (/\s/.test(id.value)) add('error', 'id-whitespace', `The id "${id.value}" contains whitespace, which is not allowed.`, id.at);
       else if (ids.has(id.value)) add('error', 'duplicate-id', `Duplicate id "${id.value}" (first used on line ${ids.get(id.value).line}).`, id.at);
-      else ids.set(id.value, { at: id.at, ...positionOf(html, id.at) });
+      else ids.set(id.value, { at: id.at, ...pos(id.at) });
     }
 
     if (!foreign) {
@@ -195,16 +204,16 @@ export function checkHtml(html) {
       else if (!KNOWN.has(name) && !name.includes('-')) add('warning', 'unknown-element', `<${name}> is not a standard HTML element (custom elements need a hyphen in the name).`, tagAt);
       if (selfClose && !VOID.has(name)) add('warning', 'self-closing-non-void', `The "/>" on <${name}> is ignored by HTML parsers: the element stays open. Add </${name}>.`, tagAt);
       // Nesting rules. Start tags that implicitly end optional-end-tag elements (<li> after <li>, <td> after <td>, ...).
-      while (stack.length && CLOSES[name]?.includes(stack[stack.length - 1].name)) stack.pop();
+      while (stack.length && CLOSES[name]?.includes(stack[stack.length - 1].name)) pop();
       const top = stack[stack.length - 1];
-      const names = parentNames();
+      const isOpen = (tag) => openCount.get(tag) > 0;
       if (CLOSES_P.has(name) && top?.name === 'p') {
         add(name === 'p' ? 'warning' : 'error', 'implied-p-end', name === 'p' ? '<p> starts while the previous <p> is still open; the previous paragraph is closed implicitly.' : `<${name}> is not allowed inside <p>; the browser closes the <p> first, so the markup does not nest as written.`, tagAt);
-        stack.pop();
+        pop();
       }
-      if (name === 'a' && names.includes('a')) add('error', 'nested-interactive', '<a> must not be nested inside another <a>.', tagAt);
-      else if (name === 'button' && names.includes('button')) add('error', 'nested-interactive', '<button> must not be nested inside another <button>.', tagAt);
-      else if (name === 'form' && names.includes('form')) add('error', 'nested-form', '<form> must not be nested inside another <form>.', tagAt);
+      if (name === 'a' && isOpen('a')) add('error', 'nested-interactive', '<a> must not be nested inside another <a>.', tagAt);
+      else if (name === 'button' && isOpen('button')) add('error', 'nested-interactive', '<button> must not be nested inside another <button>.', tagAt);
+      else if (name === 'form' && isOpen('form')) add('error', 'nested-form', '<form> must not be nested inside another <form>.', tagAt);
       if (FLOW_BLOCKS.has(name) && top && PHRASING_ONLY.has(top.name)) add('error', 'block-in-inline', `<${name}> is block-level content and is not allowed inside <${top.name}>.`, tagAt);
       const allowed = PARENTS[name];
       if (allowed) {
@@ -234,23 +243,25 @@ export function checkHtml(html) {
 
     if (VOID.has(name) && !foreign) continue;
     if (selfClose && foreign) { stats.maxDepth = Math.max(stats.maxDepth, stack.length + 1); continue; }
-    if (selfClose && !foreign) { stack.push({ name, at: tagAt, foreign }); stats.maxDepth = Math.max(stats.maxDepth, stack.length); continue; }
-    stack.push({ name, at: tagAt, foreign });
+    if (selfClose && !foreign) { push({ name, at: tagAt, foreign }); stats.maxDepth = Math.max(stats.maxDepth, stack.length); continue; }
+    push({ name, at: tagAt, foreign });
     stats.maxDepth = Math.max(stats.maxDepth, stack.length);
     if (!foreign && (RAW_TEXT.has(name) || RCDATA.has(name))) {
-      const re = new RegExp(`</${name}[\\s/>]`, 'i');
-      const m = re.exec(html.slice(i));
-      const contentEnd = m ? i + m.index : n;
+      // Search from `i` with lastIndex: slicing the rest of the document for every <script> is quadratic.
+      const re = new RegExp(`</${name}[\\s/>]`, 'ig');
+      re.lastIndex = i;
+      const m = re.exec(html);
+      const contentEnd = m ? m.index : n;
       if (name === 'title') stats.title = html.slice(i, contentEnd);
-      if (!m) { add('error', 'unclosed-element', `<${name}> is never closed.`, tagAt); break; }
+      if (!m) { pop(); add('error', 'unclosed-element', `<${name}> is never closed.`, tagAt); break; } // popped first so the end-of-input pass does not report it again
       i = contentEnd;
     }
   }
 
   // Anything still open at the end
   while (stack.length) {
-    const el = stack.pop();
-    if (!el.foreign && !OPTIONAL_END.has(el.name)) add('error', 'unclosed-element', `<${el.name}> is never closed.`, el.at);
+    const el = pop();
+    if (el.foreign || !OPTIONAL_END.has(el.name)) add('error', 'unclosed-element', `<${el.name}> is never closed.`, el.at);
   }
 
   for (const l of labelFor) if (!ids.has(l.id)) add('warning', 'label-for-missing', `<label for="${l.id}"> points to an id that does not exist in this document.`, l.at);
@@ -264,6 +275,7 @@ export function checkHtml(html) {
     if (!stats.charset) add('warning', 'missing-charset', 'No <meta charset="utf-8">: declare the character encoding within the first 1024 bytes.', 0);
     if (rootCount > 1) add('error', 'multiple-html', 'More than one <html> element.', html.search(/<html/i));
   }
+  if (isDocument) for (const at of strayText) add('warning', 'text-outside-root', 'Text outside any element.', at);
   stats.isDocument = isDocument;
   issues.sort((a, b) => a.at - b.at);
   return { issues, stats };

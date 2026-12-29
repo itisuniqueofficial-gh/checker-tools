@@ -1,7 +1,7 @@
 import { codeSection, finding, kvSection, makeReport } from '../core/report.js';
 import { parseJson, stringifyNode, jsonStats } from '../engines/json-check.js';
-import { located } from '../engines/diagnostics.js';
-import { positionOf } from '../engines/source-pos.js';
+import { capFindings, located } from '../engines/diagnostics.js';
+import { lineStarts, positionIn } from '../engines/source-pos.js';
 import { utf8Encode } from '../engines/base64.js';
 
 const kb = (n) => (n < 1024 ? `${n} bytes` : `${(n / 1024).toFixed(1)} KB (${n.toLocaleString('en-US')} bytes)`);
@@ -18,10 +18,14 @@ export default function run({ json, output = 'pretty', sortKeys = false }) {
   }
   const findings = [];
   if (r.bom) findings.push(finding('medium', 'The text starts with a byte order mark (BOM, U+FEFF)', { evidence: 'Line 1, column 1', remediation: 'RFC 8259 says parsers may ignore a BOM, but JSON.parse and many parsers reject it. Save the file as UTF-8 without BOM.' }));
-  for (const d of r.duplicates) {
-    const { line, column } = positionOf(json, d.at);
+  // Only the first 100 duplicates become findings (a file can hold tens of thousands); all of them are counted.
+  const starts = r.duplicates.length ? lineStarts(json) : null;
+  const dupes = capFindings(r.duplicates);
+  for (const d of dupes.findings) {
+    const { line, column } = positionIn(starts, json.length, d.at);
     findings.push(finding('medium', `Duplicate key "${d.key}" (line ${line}, column ${column})`, { evidence: 'The same name appears twice in one object. JSON.parse keeps the last value; other parsers may keep the first or reject it.', remediation: 'Remove or rename one of the duplicates.' }));
   }
+  if (dupes.omitted) findings.push(finding('medium', `${dupes.omitted.toLocaleString('en-US')} more duplicate key${dupes.omitted === 1 ? '' : 's'} not listed`, { remediation: 'Fix the ones shown and check again.' }));
   const stats = jsonStats(r.root);
   const bytes = utf8Encode(json).length;
   const pretty = stringifyNode(r.root, { indent: 2, sortKeys });

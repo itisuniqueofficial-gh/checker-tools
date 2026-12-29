@@ -6,7 +6,7 @@ const SCOPE = F.select('scope', 'Links to check', [{ value: 'all', label: 'Inter
 
 export const WEBSITE_TOOLS = [
   {
-    id: 'redirect-checker', path: 'redirect-checker', short: 'Redirects', icon: 'shuffle', title: 'Redirect Checker', featured: true,
+    id: 'redirect-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', path: 'redirect-checker', short: 'Redirects', icon: 'shuffle', title: 'Redirect Checker', featured: true,
     summary: 'Follow every redirect hop and see status codes, targets and timing.',
     description: 'Trace the full redirect chain of a URL hop by hop, with 301/302/307/308 types, timings, loops, HTTPS downgrades and chain length.',
     fields: [F.urlOrDomain(), UA()], example: { url: 'http://github.com' }, expect: /redirect/i, limit: 20,
@@ -15,17 +15,17 @@ export const WEBSITE_TOOLS = [
     related: ['status', 'headers', 'website-response-checker'],
   },
   {
-    id: 'broken-link-checker', path: 'broken-link-checker', short: 'Broken links', icon: 'link-slash', title: 'Broken Link Checker', featured: true,
+    id: 'broken-link-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard; HEAD/GET to each link', path: 'broken-link-checker', short: 'Broken links', icon: 'link-slash', title: 'Broken Link Checker', featured: true,
     summary: 'Find links on a page that return errors or cannot be reached.',
     description: 'Scan the links on a web page and report those that return 4xx or 5xx errors or fail to connect, with the link text and a fix for each.',
     fields: [F.urlOrDomain(), SCOPE, F.number('offset', 'Start at link', { min: 0, max: 5000, default: 0, hint: 'Use the value shown in the result to continue a long list.' }), UA()],
     example: { url: 'https://example.org' }, expect: /link/i, limit: 8, cacheSeconds: 0,
     about: 'Loads one page, collects its unique http(s) links and requests each with HEAD (falling back to GET when HEAD is refused) without following redirects. Redirecting links count as working; 4xx, 5xx and connection failures are listed as broken.',
-    limits: ['Checks one page, not a whole site, and at most 40 links per run because each check is a real upstream request. Use “Start at link” to continue.', 'Servers that refuse automated clients (401, 403, 429) cannot be judged and are listed separately.', 'Links created by JavaScript after page load are not seen.', 'The page is read up to 500 KB.'],
+    limits: ['Checks one page, not a whole site, and at most 40 links per run because each check is a real upstream request. A run has a budget of about 45 upstream requests and each new host also needs two DNS lookups, so pages that link to many different hosts stop earlier (about 14 hosts). Use “Start at link” to continue.', 'Servers that refuse automated clients (401, 403, 429) cannot be judged and are listed separately.', 'Links created by JavaScript after page load are not seen.', 'The page is read up to 500 KB.'],
     related: ['redirect-checker', 'website-response-checker', 'status'],
   },
   {
-    id: 'http2-checker', path: 'http2-checker', short: 'HTTP/2', icon: 'bolt', title: 'HTTP/2 Checker',
+    id: 'http2-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard; raw TLS 1.2 handshake offering ALPN h2', path: 'http2-checker', short: 'HTTP/2', icon: 'bolt', title: 'HTTP/2 Checker',
     summary: 'Test whether a server negotiates HTTP/2 through TLS ALPN.',
     description: 'Check if a website supports HTTP/2 by performing a real TLS handshake that offers h2 through ALPN and reading the server\'s choice.',
     fields: [F.urlOrDomain()], example: { url: 'https://github.com' }, expect: /HTTP\/2|ALPN/i, limit: 10,
@@ -34,7 +34,7 @@ export const WEBSITE_TOOLS = [
     related: ['http3-checker', 'ssl', 'gzip-brotli-checker'],
   },
   {
-    id: 'http3-checker', path: 'http3-checker', short: 'HTTP/3', icon: 'rocket', title: 'HTTP/3 Checker',
+    id: 'http3-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard; DNS HTTPS record via DoH', path: 'http3-checker', short: 'HTTP/3', icon: 'rocket', title: 'HTTP/3 Checker',
     summary: 'See whether a site advertises HTTP/3 (QUIC) through Alt-Svc or DNS.',
     description: 'Check whether a website advertises HTTP/3 support through the Alt-Svc response header and the HTTPS DNS record.',
     fields: [F.urlOrDomain()], example: { url: 'https://www.cloudflare.com' }, expect: /HTTP\/3|Alt-Svc/i, limit: 20,
@@ -43,7 +43,7 @@ export const WEBSITE_TOOLS = [
     related: ['http2-checker', 'headers', 'records'],
   },
   {
-    id: 'cache-checker', path: 'cache-checker', short: 'Cache', icon: 'database', title: 'Cache Checker', featured: true,
+    id: 'cache-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard (two requests and a conditional request)', path: 'cache-checker', short: 'Cache', icon: 'database', title: 'Cache Checker', featured: true,
     summary: 'Analyze Cache-Control, validators, CDN cache status and revalidation.',
     description: 'Inspect a URL\'s caching headers, CDN cache status and ETag revalidation, with findings and fixes for missing or conflicting cache rules.',
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://www.cloudflare.com' }, expect: /cache/i, limit: 15,
@@ -52,7 +52,7 @@ export const WEBSITE_TOOLS = [
     related: ['gzip-brotli-checker', 'headers', 'ttfb-checker', 'exposed-files-checker'],
   },
   {
-    id: 'gzip-brotli-checker', path: 'gzip-brotli-checker', short: 'Compression', icon: 'file-zipper', title: 'Gzip and Brotli Checker', featured: true,
+    id: 'gzip-brotli-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard (one per Accept-Encoding)', path: 'gzip-brotli-checker', short: 'Compression', icon: 'file-zipper', title: 'Gzip and Brotli Checker', featured: true,
     summary: 'Check whether text content is compressed with gzip or Brotli, and how much it saves.',
     description: 'Test if a URL is served with gzip or Brotli compression by requesting each encoding and comparing real transfer sizes.',
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://github.com' }, expect: /gzip|brotli/i, limit: 10,
@@ -61,7 +61,7 @@ export const WEBSITE_TOOLS = [
     related: ['cache-checker', 'http2-checker', 'headers'],
   },
   {
-    id: 'cors-checker', path: 'cors-checker', short: 'CORS', icon: 'arrows-left-right', title: 'CORS Checker', featured: true,
+    id: 'cors-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard (three Origin probes and an OPTIONS preflight)', path: 'cors-checker', short: 'CORS', icon: 'arrows-left-right', title: 'CORS Checker', featured: true,
     summary: 'Test Access-Control-Allow-Origin, credentials and preflight behavior.',
     description: 'Check a URL\'s CORS configuration: allowed origins, wildcard and reflected origins, credentials, null origin and OPTIONS preflight.',
     fields: [F.urlOrDomain({ label: 'URL to test' }), F.text('origin', 'Origin to test', { placeholder: 'https://example.com', pattern: '^https?://[A-Za-z0-9.-]+(:\\d{1,5})?$', patternMessage: 'Enter an origin such as https://example.com (scheme and host only).', hint: 'The website origin that would call this URL from a browser.', default: 'https://example.com' }),
@@ -72,7 +72,7 @@ export const WEBSITE_TOOLS = [
     related: ['headers', 'http-security-headers-checker', 'cache-checker'],
   },
   {
-    id: 'ttfb-checker', path: 'ttfb-checker', short: 'TTFB', icon: 'stopwatch', title: 'TTFB Checker',
+    id: 'ttfb-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard (five sequential requests)', path: 'ttfb-checker', short: 'TTFB', icon: 'stopwatch', title: 'TTFB Checker',
     summary: 'Measure time to first byte over five real requests.',
     description: 'Measure a server\'s time to first byte (TTFB) with five sequential requests and see minimum, median and maximum.',
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://example.org' }, expect: /TTFB|first byte/i, limit: 6,
@@ -81,7 +81,7 @@ export const WEBSITE_TOOLS = [
     related: ['website-response-checker', 'cache-checker', 'website-uptime-checker'],
   },
   {
-    id: 'website-uptime-checker', path: 'website-uptime-checker', short: 'Uptime', icon: 'heart-pulse', title: 'Website Uptime Checker',
+    id: 'website-uptime-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard (HTTPS and HTTP)', path: 'website-uptime-checker', short: 'Uptime', icon: 'heart-pulse', title: 'Website Uptime Checker',
     summary: 'Check right now whether a website is up, over HTTPS and HTTP.',
     description: 'Check whether a website is up right now: HTTP status, response time and whether HTTP redirects to HTTPS, from Cloudflare\'s network.',
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://www.cloudflare.com' }, expect: /UP|DOWN/, limit: 15,
@@ -90,7 +90,7 @@ export const WEBSITE_TOOLS = [
     related: ['website-response-checker', 'ttfb-checker', 'status'],
   },
   {
-    id: 'website-response-checker', path: 'website-response-checker', short: 'Response', icon: 'clipboard-check', title: 'Website Response Checker',
+    id: 'website-response-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', path: 'website-response-checker', short: 'Response', icon: 'clipboard-check', title: 'Website Response Checker',
     summary: 'See status, headers, size, timing and redirects for a URL in one report.',
     description: 'Get a full HTTP response report for a URL: status, timing, size, redirects, headers, CDN and caching, with issues explained.',
     fields: [F.urlOrDomain(), UA()], example: { url: 'https://example.org' }, expect: /HTTP 200/, limit: 15, featured: true,

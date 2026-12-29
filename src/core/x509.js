@@ -1,5 +1,6 @@
 // Minimal X.509 DER parser: just the fields a certificate checker displays.
 // It does NOT verify signatures or build trust paths.
+import { ipToBytes } from './validators.js';
 
 const OIDS = {
   '2.5.4.3': 'CN', '2.5.4.6': 'C', '2.5.4.7': 'L', '2.5.4.8': 'ST', '2.5.4.10': 'O', '2.5.4.11': 'OU',
@@ -169,14 +170,20 @@ export async function parseCertificate(der) {
   };
 }
 
-/** RFC 6125 style match. SAN wins over CN; wildcard only as the full left-most label. */
+/** Byte key of an IP literal (brackets allowed), so 2001:db8::1 and 2001:db8:0:0:0:0:0:1 compare equal. */
+const ipBytesKey = (text) => { const b = ipToBytes(String(text).replace(/^\[|\]$/g, '')); return b ? b.join('.') : null; };
+
+/**
+ * RFC 6125 style match. IP addresses match only an iPAddress SAN, compared as bytes. For names, the dNSName SANs are used;
+ * the Common Name is not a fallback, because browsers have ignored it since Chrome 58 and RFC 9110/6125 deprecate it, so
+ * accepting a CN-only certificate would call a certificate valid that every browser rejects. Wildcard only as the full left-most label.
+ */
 export function matchesHostname(cert, host) {
-  const h = host.toLowerCase();
-  const isIp = /^[\d.]+$/.test(h) || h.includes(':');
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '');
   const sans = cert.subjectAltNames;
-  if (isIp) return sans.some((s) => s.type === 'IP' && s.value.toLowerCase() === h);
-  const names = sans.filter((s) => s.type === 'DNS').map((s) => s.value.toLowerCase());
-  const candidates = names.length ? names : (cert.subject.commonName ? [cert.subject.commonName.toLowerCase()] : []);
+  const wanted = ipBytesKey(h);
+  if (wanted) return sans.some((s) => s.type === 'IP' && ipBytesKey(s.value) === wanted);
+  const candidates = sans.filter((s) => s.type === 'DNS').map((s) => s.value.toLowerCase());
   return candidates.some((n) => {
     if (n === h) return true;
     if (!n.startsWith('*.')) return false;

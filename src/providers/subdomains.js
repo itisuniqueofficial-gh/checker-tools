@@ -7,13 +7,43 @@ const clean = (name, domain) => {
   return n === domain || n.endsWith(`.${domain}`) ? n : null;
 };
 
+const CERTSPOTTER = 'https://api.certspotter.com/v1/issuances';
+const CERTSPOTTER_MAX_PAGES = 3;
+
+/** The rel="next" URL of an RFC 8288 Link header, only when it stays on the fixed Cert Spotter endpoint and results remain. */
+export function nextCertspotterPage(link) {
+  for (const part of String(link || '').split(/,(?=\s*<)/)) {
+    const m = /^\s*<([^>]+)>(.*)$/.exec(part);
+    if (!m || !/rel="?next"?/i.test(m[2]) || /results="false"/i.test(m[2])) continue;
+    try {
+      const u = new URL(m[1]);
+      // Never follow a link to another host: the provider URL must stay fixed.
+      if (u.origin + u.pathname === CERTSPOTTER) return u.toString();
+    } catch { /* malformed link: stop paging */ }
+  }
+  return null;
+}
+
 export async function certspotter(domain, ctx) {
   const entry = providerEntry('Cert Spotter (SSLMate)', 'https://sslmate.com/certspotter/');
-  const r = await fetchJson(ctx, `https://api.certspotter.com/v1/issuances?domain=${encodeURIComponent(domain)}&include_subdomains=true&expand=dns_names`, { maxBytes: 8_000_000, timeoutMs: 12000 });
-  if (!r.ok) return { ok: false, error: r.error, provider: { ...entry, status: r.rateLimited ? 'rate limited' : 'unavailable', note: r.error } };
   const names = new Set();
-  for (const c of Array.isArray(r.data) ? r.data : []) for (const n of c.dns_names || []) names.add(n);
-  return { ok: true, names: [...names], provider: { ...entry, status: 'ok', note: 'Certificate Transparency logs' } };
+  let url = `${CERTSPOTTER}?domain=${encodeURIComponent(domain)}&include_subdomains=true&expand=dns_names`;
+  let pages = 0;
+  let more = false;
+  while (url) {
+    const r = await fetchJson(ctx, url, { maxBytes: 8_000_000, timeoutMs: 12000 });
+    if (!r.ok) {
+      if (pages === 0) return { ok: false, error: r.error, provider: { ...entry, status: r.rateLimited ? 'rate limited' : 'unavailable', note: r.error } };
+      more = true; // a later page failed: what was read is real, but the list is cut off
+      break;
+    }
+    pages++;
+    for (const c of Array.isArray(r.data) ? r.data : []) for (const n of c.dns_names || []) names.add(n);
+    url = nextCertspotterPage(r.link);
+    if (url && (pages >= CERTSPOTTER_MAX_PAGES || ctx.budget.remaining < 30)) { more = true; break; } // paging costs one upstream request per page
+  }
+  const note = more ? `Certificate Transparency logs: first ${pages} page(s) of results only (100 certificates each, oldest first); more exist, so newer subdomains may be missing` : 'Certificate Transparency logs';
+  return { ok: true, names: [...names], truncated: more, pages, provider: { ...entry, status: 'ok', note } };
 }
 
 export async function crtsh(domain, ctx) {

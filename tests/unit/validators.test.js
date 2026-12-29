@@ -51,3 +51,17 @@ test('cidrContains', () => {
   assert.equal(cidrContains('2606:4700::/32', '2606:4700::1'), true);
   assert.equal(cidrContains('2606:4700::/32', '8.8.8.8'), false);
 });
+
+test('parseIPv4 refuses leading zeros (octal ambiguity)', async () => {
+  const { parseIPv4 } = await import('../../src/core/validators.js');
+  assert.equal(parseIPv4('01.1.1.1'), null);
+  assert.equal(parseIPv4('10.0.0.010'), null);
+  assert.deepEqual(parseIPv4('10.0.0.0'), [10, 0, 0, 0]);
+});
+
+test('an absent checkbox takes its default; an explicit empty or false value is off', async () => {
+  const { validateField } = await import('../../src/core/field-validation.js');
+  const f = { name: 'resolve', type: 'checkbox', default: true };
+  assert.deepEqual([validateField(f, undefined).value, validateField(f, '').value, validateField(f, 'false').value, validateField(f, 'true').value], [true, false, false, true]);
+  assert.equal(validateField({ name: 'x', type: 'checkbox' }, undefined).value, false);
+});

@@ -5,7 +5,7 @@ const NO_GUARANTEE = 'Results describe what the site tells crawlers. They do not
 
 export const CRAWLER_TOOLS = [
   {
-    id: 'ai-crawler-checker', short: 'AI crawlers', icon: 'robot', title: 'AI Crawler Access Checker', featured: true,
+    id: 'ai-crawler-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard for /robots.txt', short: 'AI crawlers', icon: 'robot', title: 'AI Crawler Access Checker', featured: true,
     summary: 'Check which AI crawlers robots.txt allows: GPTBot, ClaudeBot, PerplexityBot and more.',
     description: 'Check whether GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended, CCBot and other AI crawlers are allowed by a site\'s robots.txt.',
     fields: [F.urlOrDomain({ label: 'Website' }), F.text('path', 'Path to test (optional)', { placeholder: '/blog/', pattern: '^/[^\\s]*$', patternMessage: 'The path must start with / and contain no spaces.', maxLength: 500, hint: 'Defaults to the path of the URL above.' })],
@@ -15,7 +15,7 @@ export const CRAWLER_TOOLS = [
     related: ['robots-txt-ai-rules-checker', 'robots-txt-checker', 'llms-txt-checker'],
   },
   {
-    id: 'robots-txt-ai-rules-checker', short: 'robots.txt AI rules', icon: 'file-circle-check', title: 'Robots.txt AI Rules Checker',
+    id: 'robots-txt-ai-rules-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard for /robots.txt', short: 'robots.txt AI rules', icon: 'file-circle-check', title: 'Robots.txt AI Rules Checker',
     summary: 'Audit AI-specific rules in robots.txt: named groups, typos, conflicts, Content-Signal.',
     description: 'Audit the AI-related rules in robots.txt: which crawlers have their own group, invalid crawler tokens, conflicting rules and Content-Signal directives.',
     fields: [F.urlOrDomain({ label: 'Website' })], example: { url: 'https://www.cloudflare.com' }, expect: /AI crawlers/i, limit: 20,
@@ -24,7 +24,7 @@ export const CRAWLER_TOOLS = [
     related: ['ai-crawler-checker', 'robots-txt-checker', 'llms-txt-checker'],
   },
   {
-    id: 'llms-txt-checker', short: 'llms.txt', icon: 'file-lines', title: 'llms.txt Checker',
+    id: 'llms-txt-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard for /llms.txt and /llms-full.txt; HEAD to 8 listed links', short: 'llms.txt', icon: 'file-lines', title: 'llms.txt Checker',
     summary: 'Validate /llms.txt structure and links against the llmstxt.org proposal.',
     description: 'Check a site\'s /llms.txt file against the llmstxt.org proposal: H1 title, summary, sections, link format and whether the links resolve.',
     fields: [F.urlOrDomain({ label: 'Website' })], example: { url: 'https://developers.cloudflare.com' }, expect: /llms\.txt/i, limit: 12,
@@ -33,7 +33,7 @@ export const CRAWLER_TOOLS = [
     related: ['ai-crawler-checker', 'robots-txt-ai-rules-checker', 'structured-data-checker'],
   },
   {
-    id: 'structured-data-checker', short: 'Structured data', icon: 'diagram-project', title: 'Structured Data Checker',
+    id: 'structured-data-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'Structured data', icon: 'diagram-project', title: 'Structured Data Checker',
     summary: 'Inventory JSON-LD, microdata, RDFa, social tags and server-rendered text.',
     description: 'Inventory the machine-readable data on a page: JSON-LD, microdata, RDFa, Open Graph, feeds and how much text is visible without JavaScript.',
     fields: [F.urlOrDomain({ label: 'Page URL' }), F.userAgent()], example: { url: 'https://www.cloudflare.com' }, expect: /JSON-LD/i, limit: 15,
@@ -42,7 +42,7 @@ export const CRAWLER_TOOLS = [
     related: ['schema-markup-validator', 'meta-tag-checker', 'llms-txt-checker'],
   },
   {
-    id: 'search-indexability-checker', short: 'Indexability', icon: 'list-check', title: 'Search Indexability Checker', featured: true,
+    id: 'search-indexability-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard (Googlebot user agent) and /robots.txt', short: 'Indexability', icon: 'list-check', title: 'Search Indexability Checker', featured: true,
     summary: 'Check status, robots.txt, noindex, canonical and redirects that decide indexability.',
     description: 'Check whether a URL is technically eligible for search indexing: HTTP status, redirects, robots.txt, noindex, X-Robots-Tag and canonical.',
     fields: [F.urlOrDomain({ label: 'Page URL' })], example: { url: 'https://developer.mozilla.org/en-US/' }, expect: /index/i, limit: 12,
@@ -51,7 +51,7 @@ export const CRAWLER_TOOLS = [
     related: ['googlebot-access-checker', 'bingbot-access-checker', 'canonical-url-checker'],
   },
   {
-    id: 'googlebot-access-checker', short: 'Googlebot access', icon: 'spider', title: 'Googlebot Access Checker',
+    id: 'googlebot-access-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard with the Googlebot and a browser user agent, and /robots.txt', short: 'Googlebot access', icon: 'spider', title: 'Googlebot Access Checker',
     summary: 'See what a site returns to the Googlebot user agent compared with a browser.',
     description: 'Check what a URL returns to the Googlebot user agent versus a normal browser, plus robots.txt and noindex rules for Googlebot.',
     fields: [F.urlOrDomain({ label: 'Page URL' }), F.select('ua', 'Googlebot type', [{ value: 'desktop', label: 'Desktop' }, { value: 'mobile', label: 'Smartphone' }], 'mobile')],
@@ -61,7 +61,7 @@ export const CRAWLER_TOOLS = [
     related: ['search-indexability-checker', 'bingbot-access-checker', 'robots-txt-checker'],
   },
   {
-    id: 'bingbot-access-checker', short: 'Bingbot access', icon: 'magnifying-glass', title: 'Bingbot Access Checker',
+    id: 'bingbot-access-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard with the Bingbot and a browser user agent, and /robots.txt', short: 'Bingbot access', icon: 'magnifying-glass', title: 'Bingbot Access Checker',
     summary: 'See what a site returns to the Bingbot user agent compared with a browser.',
     description: 'Check what a URL returns to the Bingbot user agent versus a normal browser, plus robots.txt and noindex rules for Bingbot.',
     fields: [F.urlOrDomain({ label: 'Page URL' })], example: { url: 'https://developer.mozilla.org/en-US/' }, expect: /Bingbot/, limit: 10,
@@ -70,7 +70,7 @@ export const CRAWLER_TOOLS = [
     related: ['search-indexability-checker', 'googlebot-access-checker', 'robots-txt-checker'],
   },
   {
-    id: 'meta-tags-preview', short: 'Social preview', icon: 'share-nodes', title: 'Meta Tags Preview', featured: true,
+    id: 'meta-tags-preview', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard; first 64 KB of the share image', short: 'Social preview', icon: 'share-nodes', title: 'Meta Tags Preview', featured: true,
     summary: 'Preview Open Graph and Twitter cards, and check the share image size.',
     description: 'Preview how a page looks when shared: Open Graph and Twitter card title, description and image, with the real image dimensions checked.',
     fields: [F.urlOrDomain({ label: 'Page URL' })], example: { url: 'https://www.cloudflare.com' }, expect: /share/i, limit: 12,

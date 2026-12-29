@@ -8,7 +8,10 @@ export default function run({ html }) {
   const { issues, stats } = checkHtml(html);
   const errors = issues.filter((x) => x.severity === 'error').length;
   const warnings = issues.filter((x) => x.severity === 'warning').length;
-  const { findings, omitted } = capFindings(issues.map((x) => located(SEVERITY[x.severity], html, { message: x.message, line: x.line, column: x.column, id: x.rule })));
+  // Cap before building findings: located() cuts a source excerpt per finding, which is wasted work for the ones never shown.
+  const capped = capFindings(issues);
+  const findings = capped.findings.map((x) => located(SEVERITY[x.severity], html, { message: x.message, line: x.line, column: x.column, id: x.rule }));
+  const omitted = capped.omitted;
   const rules = new Map();
   for (const x of issues) { const r = rules.get(x.rule) ?? { rule: x.rule, severity: x.severity, count: 0 }; r.count++; rules.set(x.rule, r); }
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;

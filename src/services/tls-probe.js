@@ -79,12 +79,15 @@ export function parseServerHello(msg) {
  */
 export async function probeHandshake({ host, address, port = 443, connect, version = 'TLS 1.2', alpn = [], timeoutMs = 5000, resolver }) {
   // `address` pins the connection to one IP (used to test IPv6 and IPv4 separately); `host` is still sent as the SNI name.
-  await assertPublicTarget(address || host, resolver);
+  // connect() wants a numeric port and a bare IPv6 literal: a form value like '443' or '[2001:db8::1]' must be normalised first.
+  const target = String(address || host).replace(/^\[|\]$/g, '');
+  port = Number(port);
+  await assertPublicTarget(target, resolver);
   let socket;
   let timer;
   const started = Date.now();
   try {
-    socket = connect({ hostname: address || host, port }, { secureTransport: 'off', allowHalfOpen: false });
+    socket = connect({ hostname: target, port }, { secureTransport: 'off', allowHalfOpen: false });
     const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ outcome: 'timeout' }), timeoutMs); });
     const work = (async () => {
       const writer = socket.writable.getWriter();
@@ -96,12 +99,12 @@ export async function probeHandshake({ host, address, port = 443, connect, versi
           const head = await reader.read(5);
           const type = head[0];
           const body = await reader.read((head[3] << 8) | head[4]);
-          if (type === 21) return { outcome: 'alert', alert: ALERTS[body[1]] || `alert ${body[1]}`, level: body[0] };
+          if (type === 21) return { outcome: 'alert', alert: ALERTS[body[1]] || `alert ${body[1]}`, alertCode: body[1], level: body[0] };
           if (type !== 22) return { outcome: 'error', message: 'The server did not answer with TLS records.' };
           if (body[0] === 2) {
             const len = (body[1] << 16) | (body[2] << 8) | body[3];
             const hello = parseServerHello(body.subarray(4, 4 + len));
-            return { outcome: 'hello', ...hello, timeMs: Date.now() - started };
+            return { outcome: 'hello', ...hello, negotiated: hello.version, requested: version, versionMatch: hello.version === version, timeMs: Date.now() - started };
           }
         }
       } catch (err) {
@@ -118,4 +121,31 @@ export async function probeHandshake({ host, address, port = 443, connect, versi
     clearTimeout(timer);
     try { await socket?.close(); } catch { /* already closed */ }
   }
+}
+
+/**
+ * Turn one probe outcome into a verdict about the OFFERED version.
+ * 'yes'      the server completed a ServerHello for exactly the offered version.
+ * 'no'       the server said so: a protocol_version or handshake_failure alert, or a ServerHello that names a lower version.
+ * 'unknown'  everything else. Other alerts (unrecognized_name, internal_error ...), a closed connection, a timeout or an error
+ *            do not show which versions the server speaks, so they are never read as "not supported".
+ */
+export function classifyProbe(probe, version) {
+  const order = ['TLS 1.0', 'TLS 1.1', 'TLS 1.2', 'TLS 1.3'];
+  if (probe.outcome === 'hello') {
+    // `version` on a probe may have been replaced by the row label, so the negotiated version is read from `negotiated`.
+    const got = probe.negotiated ?? probe.version;
+    if (got === version) return { state: 'yes', detail: `${probe.timeMs ?? ''} ms` };
+    const lower = order.indexOf(got) !== -1 && order.indexOf(got) < order.indexOf(version);
+    return lower
+      ? { state: 'no', detail: `The server answered with ${got} although only ${version} was offered, so it does not accept ${version}.` }
+      : { state: 'unknown', detail: `The server answered with ${got} although only ${version} was offered; the answer is not usable.` };
+  }
+  if (probe.outcome === 'alert') {
+    if (probe.alertCode === 70 || probe.alertCode === 40) return { state: 'no', detail: `Alert: ${probe.alert}` };
+    return { state: 'unknown', detail: `Alert: ${probe.alert}. This alert does not say whether ${version} is supported.` };
+  }
+  if (probe.outcome === 'closed') return { state: 'unknown', detail: `Connection closed without an alert. This does not say whether ${version} is supported.` };
+  if (probe.outcome === 'timeout') return { state: 'unknown', detail: 'Timed out' };
+  return { state: 'unknown', detail: probe.message || 'The probe failed.' };
 }

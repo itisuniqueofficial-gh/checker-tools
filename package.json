@@ -26,7 +26,7 @@
     "verify": "npm run check:syntax && npm run lint && npm run test:unit && npm run test:security && npm run build && npm run check:pages && npm run check:html && npm run check:css && npm run check:headers && npm run check:seo",
     "check:html": "html-validate \"public/**/*.html\"",
     "check:css": "stylelint \"src/styles/*.css\"",
-    "check:seo": "node scripts/check-seo.js && node scripts/check-seo-snapshot.js",
+    "check:seo": "node scripts/check-seo.js && node scripts/check-seo-snapshot.js && node scripts/tool-inventory.js --check",
     "test:e2e": "playwright test",
     "check:headers": "node scripts/check-headers.js",
     "verify:headers": "node scripts/verify-headers.js"

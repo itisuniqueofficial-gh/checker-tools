@@ -30,27 +30,39 @@ export function analyzeCsp(text, { reportOnly = false, source = 'Content-Securit
   const add = (...a) => findings.push(finding(...a));
   const tag = reportOnly ? ' (report-only: not enforced)' : '';
   const scripts = effective(d, 'script-src');
+  const scriptsElem = d.get('script-src-elem'); // overrides script-src for <script> elements
   const sl = lower(scripts);
-  const hasNonceOrHash = sl.some((s) => /^'(nonce-|sha(256|384|512)-)/.test(s));
-  const strictDynamic = sl.includes("'strict-dynamic'");
+  const hasNonceOrHash = [...sl, ...lower(scriptsElem)].some((s) => /^'(nonce-|sha(256|384|512)-)/.test(s));
 
   if (reportOnly) add('medium', 'Policy is report-only', { evidence: `${source} reports violations but blocks nothing.`, remediation: 'Once reports are clean, enforce the policy with the Content-Security-Policy header.' });
-  if (!scripts) add('high', `No script restriction${tag}`, { evidence: 'Neither script-src nor default-src is set, so scripts can load from anywhere.', remediation: "Set a script-src (or default-src) with 'self' and nonces or hashes." });
-  else {
-    if (sl.includes("'unsafe-inline'")) add(hasNonceOrHash ? 'info' : 'high', hasNonceOrHash ? "'unsafe-inline' is present but ignored" : `'unsafe-inline' allows inline scripts${tag}`, { evidence: `script-src: ${scripts.join(' ')}`, remediation: hasNonceOrHash ? "Modern browsers ignore 'unsafe-inline' when a nonce or hash is present; it only serves old browsers." : "Remove 'unsafe-inline' and use nonces or hashes for the inline scripts you need. Inline script is the main way XSS runs." });
-    if (sl.includes("'unsafe-eval'")) add('medium', `'unsafe-eval' allows string-to-code execution${tag}`, { evidence: `script-src: ${scripts.join(' ')}`, remediation: "Remove 'unsafe-eval' and avoid eval(), new Function() and string timers." });
-    if (sl.includes('*')) add('high', `Wildcard source in script-src${tag}`, { evidence: `script-src: ${scripts.join(' ')}`, remediation: 'List only the hosts you trust; "*" allows scripts from any origin.' });
+  if (!scripts && !scriptsElem) add('high', `No script restriction${tag}`, { evidence: 'Neither script-src nor default-src is set, so scripts can load from anywhere.', remediation: "Set a script-src (or default-src) with 'self' and nonces or hashes." });
+  // The same weakness checks run for script-src (or its default-src fallback) and for script-src-elem, which takes over for <script> elements.
+  const checkScripts = (name, list) => {
+    const w = name === 'script-src' ? '' : ` in ${name}`; // titles for plain script-src stay as they always were
+    const l = lower(list);
+    const hasNH = l.some((x) => /^'(nonce-|sha(256|384|512)-)/.test(x));
+    const sd = l.includes("'strict-dynamic'");
+    if (l.includes("'unsafe-inline'")) add(hasNH ? 'info' : 'high', hasNH ? `'unsafe-inline' is present${w} but ignored` : `'unsafe-inline'${w} allows inline scripts${tag}`, { evidence: `${name}: ${list.join(' ')}`, remediation: hasNH ? "Modern browsers ignore 'unsafe-inline' when a nonce or hash is present; it only serves old browsers." : "Remove 'unsafe-inline' and use nonces or hashes for the inline scripts you need. Inline script is the main way XSS runs." });
+    if (l.includes("'unsafe-eval'")) add('medium', `'unsafe-eval'${w} allows string-to-code execution${tag}`, { evidence: `${name}: ${list.join(' ')}`, remediation: "Remove 'unsafe-eval' and avoid eval(), new Function() and string timers." });
+    if (l.includes('*')) add('high', `Wildcard source in ${name}${tag}`, { evidence: `${name}: ${list.join(' ')}`, remediation: 'List only the hosts you trust; "*" allows scripts from any origin.' });
     for (const scheme of ['https:', 'http:', 'data:', 'blob:', 'filesystem:']) {
-      if (sl.includes(scheme) && !(strictDynamic && hasNonceOrHash)) add(scheme === 'https:' ? 'medium' : 'high', `Scheme source ${scheme} in script-src${tag}`, { evidence: `script-src: ${scripts.join(' ')}`, remediation: `Allow specific hosts instead of the whole ${scheme} scheme.` });
+      if (l.includes(scheme) && !(sd && hasNH)) add(scheme === 'https:' ? 'medium' : 'high', `Scheme source ${scheme} in ${name}${tag}`, { evidence: `${name}: ${list.join(' ')}`, remediation: `Allow specific hosts instead of the whole ${scheme} scheme.` });
     }
-    const insecure = sl.filter((s) => s.startsWith('http://'));
-    if (insecure.length) add('medium', `Insecure http:// source in script-src${tag}`, { evidence: insecure.join(' '), remediation: 'Load scripts over https:// only.' });
-    const risky = (scripts || []).filter((s) => RISKY_HOSTS.some((h) => s.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') === h));
-    if (risky.length && !(strictDynamic && hasNonceOrHash)) add('medium', `Script host(s) known to enable CSP bypasses${tag}`, { evidence: risky.join(' '), remediation: 'These hosts serve JSONP endpoints or user-controlled files that can bypass an allow-list policy. Prefer nonces/hashes with \'strict-dynamic\'.' });
-    if (!hasNonceOrHash && !sl.includes("'self'") && !sl.includes("'none'") && sl.length) add('low', 'script-src has no self, nonce or hash', { evidence: `script-src: ${scripts.join(' ')}`, remediation: 'Verify that every needed script is covered.' });
+    const insecure = l.filter((x) => x.startsWith('http://'));
+    if (insecure.length) add('medium', `Insecure http:// source in ${name}${tag}`, { evidence: insecure.join(' '), remediation: 'Load scripts over https:// only.' });
+    const risky = list.filter((x) => RISKY_HOSTS.some((h) => x.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') === h));
+    if (risky.length && !(sd && hasNH)) add('medium', `Script host(s)${w} known to enable CSP bypasses${tag}`, { evidence: risky.join(' '), remediation: 'These hosts serve JSONP endpoints or user-controlled files that can bypass an allow-list policy. Prefer nonces/hashes with \'strict-dynamic\'.' });
+    if (!hasNH && !l.includes("'self'") && !l.includes("'none'") && l.length) add('low', `${name} has no self, nonce or hash`, { evidence: `${name}: ${list.join(' ')}`, remediation: 'Verify that every needed script is covered.' });
+  };
+  if (scripts) checkScripts('script-src', scripts);
+  if (scriptsElem) checkScripts('script-src-elem', scriptsElem);
+  const attr = d.get('script-src-attr');
+  if (attr && lower(attr).includes("'unsafe-inline'")) add('medium', `'unsafe-inline' in script-src-attr allows inline event handlers${tag}`, { evidence: `script-src-attr: ${attr.join(' ')}`, remediation: "Remove 'unsafe-inline' from script-src-attr (use 'none') and attach handlers with addEventListener." });
+  for (const name of ['style-src', 'style-src-elem']) {
+    const list = name === 'style-src' ? effective(d, 'style-src') : d.get('style-src-elem');
+    const styles = lower(list);
+    if (styles.includes("'unsafe-inline'") && !styles.some((x) => /^'(nonce-|sha(256|384|512)-)/.test(x))) add('low', `'unsafe-inline' in ${name}${tag}`, { evidence: `${name}: ${list.join(' ')}`, remediation: 'Inline styles allow CSS-based data exfiltration and UI redress. Move styles to files or use nonces/hashes when practical.' });
   }
-  const styles = lower(effective(d, 'style-src'));
-  if (styles.includes("'unsafe-inline'") && !styles.some((x) => /^'(nonce-|sha(256|384|512)-)/.test(x))) add('low', `'unsafe-inline' in style-src${tag}`, { evidence: `style-src: ${effective(d, 'style-src').join(' ')}`, remediation: 'Inline styles allow CSS-based data exfiltration and UI redress. Move styles to files or use nonces/hashes when practical.' });
   const obj = effective(d, 'object-src');
   if (!obj || !has(obj, "'none'")) add('medium', `object-src is not 'none'${tag}`, { evidence: obj ? `object-src: ${obj.join(' ')}` : 'No object-src or default-src.', remediation: "Set object-src 'none' to disable plugins." });
   if (!d.has('base-uri')) add('medium', `base-uri is not restricted${tag}`, { evidence: 'Without base-uri, an injected <base> tag can redirect relative script URLs.', remediation: "Add base-uri 'self' (or 'none')." });
@@ -65,5 +77,6 @@ export function analyzeCsp(text, { reportOnly = false, source = 'Content-Securit
   }
   for (const n of new Set(duplicates)) add('low', `Directive repeated: ${n}`, { evidence: n, remediation: 'Only the first occurrence is used.' });
   for (const [name, list] of d) if (/^(script|style|img|font|connect|media|frame|child|worker|manifest)-src$/.test(name) && list.length === 0) add('info', `${name} is empty`, { evidence: `${name};`, remediation: "An empty source list blocks everything; use 'none' to say so explicitly." });
-  return { directives: d, findings, hasNonceOrHash, nonces: sl.filter((s) => s.startsWith("'nonce-")) };
+  return { directives: d, findings, hasNonceOrHash, // Nonce values are case-sensitive, so they are taken from the original tokens, not the lower-cased copies.
+    nonces: [...(scripts || []), ...(scriptsElem || [])].filter((s) => s.toLowerCase().startsWith("'nonce-")) };
 }

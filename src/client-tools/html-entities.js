@@ -1,10 +1,11 @@
 import { codeSection, finding, kvSection, makeReport, tableSection } from '../core/report.js';
-import { decodeHtmlEntities, encodeHtmlEntities } from '../engines/entities.js';
+import { countLoneSurrogates, decodeHtmlEntities, encodeHtmlEntities } from '../engines/entities.js';
 
 const cp = (n) => `U+${n.toString(16).toUpperCase().padStart(4, '0')}`;
 
 export default function run({ text, mode = 'encode', scope = 'non-ascii', numeric = 'decimal' }) {
   if (mode === 'encode') {
+    const lone = countLoneSurrogates(text);
     const out = encodeHtmlEntities(text, { scope, numeric });
     const refs = [];
     decodeHtmlEntities(out, (r) => refs.push(r));
@@ -12,7 +13,9 @@ export default function run({ text, mode = 'encode', scope = 'non-ascii', numeri
     for (const r of refs) { const k = r.entity; counts.set(k, (counts.get(k) ?? 0) + 1); }
     const rows = [...counts].map(([entity, count]) => { const r = refs.find((x) => x.entity === entity); return { entity, char: r.char === ' ' ? '(space)' : r.char, code: cp(r.codePoint), count }; });
     return makeReport({
-      status: 'pass', headline: `Encoded ${[...text].length.toLocaleString('en-US')} character${[...text].length === 1 ? '' : 's'}: ${refs.length} replaced.`,
+      status: lone ? 'warn' : 'pass',
+      findings: lone ? [finding('medium', `${lone} unpaired surrogate${lone === 1 ? '' : 's'} replaced with U+FFFD`, { evidence: 'The text contains half of an emoji or other character outside the Basic Multilingual Plane (for example from a cut-off paste). It has no valid entity.', remediation: 'Complete or remove the broken character.' })] : [],
+      headline: `Encoded ${[...text].length.toLocaleString('en-US')} character${[...text].length === 1 ? '' : 's'}: ${refs.length} replaced.`,
       sections: [codeSection('Encoded text', out), ...(rows.length ? [tableSection('Entities written', [{ key: 'entity', label: 'Entity', mono: true }, { key: 'char', label: 'Character', mono: true }, { key: 'code', label: 'Code point', mono: true }, { key: 'count', label: 'Count', num: true }], rows)] : [])],
       notes: ['Named references use the HTML 4 set; any other character is written as a numeric reference, which every HTML parser understands.'],
     });

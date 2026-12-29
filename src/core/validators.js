@@ -6,6 +6,8 @@ import { ALLOWED_HTTP_PORTS, LIMITS } from './constants.js';
 export function parseIPv4(str) {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(str);
   if (!m) return null;
+  // Leading zeros are refused: some resolvers and libraries read 010 as octal (8), so the address would be ambiguous.
+  if (m.slice(1).some((o) => o.length > 1 && o.startsWith('0'))) return null;
   const bytes = m.slice(1).map(Number);
   return bytes.every((b) => b <= 255) ? bytes : null;
 }

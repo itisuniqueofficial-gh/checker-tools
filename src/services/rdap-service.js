@@ -170,18 +170,32 @@ async function fetchDomain(url, ctx) {
   return { json: await readLimitedJson(res, LIMITS.maxResponseBytes) };
 }
 
-/** Full domain lookup: bootstrap -> registry -> (optional) registrar. */
-export async function lookupDomain(domain, { fetchFn = fetch, resolver, signal } = {}) {
+/**
+ * Full domain lookup: bootstrap -> registry -> (optional) registrar.
+ * RDAP only knows registered domains, and there is no public-suffix list here, so a subdomain such as www.example.com answers
+ * 404. With `reduce` (the default) a 404 is retried with one label removed while more than two labels remain, and the result
+ * says which name was actually queried (`queried`). The registrable domain is therefore found without guessing a suffix.
+ */
+export async function lookupDomain(domain, { fetchFn = fetch, resolver, signal, reduce = true } = {}) {
   const bootstrap = await getBootstrap('dns', { fetchFn });
   const match = findRdapBase(bootstrap.services, domain);
   if (!match) throw new AppError('UNSUPPORTED_TLD', `No RDAP service is registered for the TLD ".${domain.split('.').pop()}" in the IANA bootstrap registry.`, 404);
   const base = pickHttps(match.urls);
   const ctx = { fetchFn, resolver, signal };
-  const registryUrl = `${base}domain/${encodeURIComponent(domain)}`;
-  const reg = await fetchDomain(registryUrl, ctx);
+  const tried = [];
+  let name = domain;
+  let registryUrl;
+  let reg;
+  for (;;) {
+    tried.push(name);
+    registryUrl = `${base}domain/${encodeURIComponent(name)}`;
+    reg = await fetchDomain(registryUrl, ctx);
+    if (!reg.notFound || !reduce || name.split('.').length <= 2) break;
+    name = name.split('.').slice(1).join('.');
+  }
   const sources = { bootstrap: { url: bootstrap.source, publication: bootstrap.publication, cache: bootstrap.cache }, registry: { url: registryUrl, tld: match.suffix } };
   if (reg.notFound) {
-    return { domain, found: false, message: 'The registry reports no record for this domain (it may not be registered).', sources };
+    return { domain, queried: name, tried, found: false, message: `The registry reports no record for ${tried.join(', ')} (it may not be registered).`, sources };
   }
   const registry = parseDomainResponse(reg.json);
   let registrar = null;
@@ -198,7 +212,7 @@ export async function lookupDomain(domain, { fetchFn = fetch, resolver, signal }
       registrarError = err instanceof AppError ? err.message : 'Registrar RDAP lookup failed.';
     }
   }
-  return { domain, found: true, registry, registrar, registrarError, merged: mergeViews(registry, registrar), sources };
+  return { domain, queried: name, tried, found: true, registry, registrar, registrarError, merged: mergeViews(registry, registrar), sources };
 }
 
 /** Registry values win; registrar fills gaps. Nothing is invented. */

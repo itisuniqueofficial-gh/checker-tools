@@ -11,7 +11,7 @@ const ADAPTERS = [
       const r = await fetchJson(ctx, `https://ipwho.is/${encodeURIComponent(ip)}`);
       if (!r.ok) return r;
       const d = r.data;
-      if (d.success === false) return { ok: false, error: d.message || 'No data for this address.' };
+      if (d.success === false) return { ok: false, rateLimited: /rate.?limit|too many/i.test(d.message || ''), error: d.message || 'No data for this address.' };
       return { ok: true, data: { country: d.country, countryCode: d.country_code, region: d.region, city: d.city, postal: d.postal, latitude: num(d.latitude), longitude: num(d.longitude), timezone: d.timezone?.id, utcOffset: d.timezone?.utc, asn: d.connection?.asn ?? null, org: d.connection?.org, isp: d.connection?.isp, domain: d.connection?.domain, connectionType: d.connection?.type, continent: d.continent } };
     },
   },
@@ -21,7 +21,7 @@ const ADAPTERS = [
       const r = await fetchJson(ctx, `https://ipapi.co/${encodeURIComponent(ip)}/json/`);
       if (!r.ok) return r;
       const d = r.data;
-      if (d.error) return { ok: false, error: d.reason || 'No data for this address.' };
+      if (d.error) return { ok: false, rateLimited: /rate.?limit/i.test(String(d.reason || '')), error: d.reason ? `ipapi.co: ${d.reason}` : 'No data for this address.' };
       return { ok: true, data: { country: d.country_name, countryCode: d.country_code, region: d.region, city: d.city, postal: d.postal, latitude: num(d.latitude), longitude: num(d.longitude), timezone: d.timezone, utcOffset: d.utc_offset, asn: d.asn ? Number(String(d.asn).replace(/^AS/i, '')) : null, org: d.org, continent: d.continent_code } };
     },
   },
@@ -46,7 +46,11 @@ export async function geolocate(ip, ctx) {
     const r = await a.lookup(ip, ctx);
     attempts.push(providerEntry(a.name, a.url, r.ok ? { status: 'ok' } : { status: r.rateLimited ? 'rate limited' : 'unavailable', note: r.error }));
     if (r.ok) return { data: r.data, source: a.name, attempts };
-    if (ctx.budget.remaining < 3) break;
+    if (ctx.budget.remaining < 3) {
+      // Say which sources were never asked instead of silently ending the list.
+      for (const rest of ADAPTERS.slice(ADAPTERS.indexOf(a) + 1)) attempts.push(providerEntry(rest.name, rest.url, { status: 'skipped', note: 'Upstream request limit reached.' }));
+      break;
+    }
   }
   return { data: null, source: null, attempts };
 }

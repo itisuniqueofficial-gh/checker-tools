@@ -6,7 +6,7 @@ const PAGE = (label = 'Page URL') => F.urlOrDomain({ label });
 
 export const SEO_TOOLS = [
   {
-    id: 'meta-tag-checker', short: 'Meta tags', icon: 'tags', title: 'Meta Tag Checker', featured: true,
+    id: 'meta-tag-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'Meta tags', icon: 'tags', title: 'Meta Tag Checker', featured: true,
     summary: 'Audit title, description, robots, viewport, Open Graph and Twitter tags.',
     description: 'Check a page\'s title, meta description, robots directives, canonical, viewport, language, Open Graph and Twitter card tags with fixes.',
     fields: [PAGE(), UA()], example: { url: 'https://example.org' }, expect: /title/i, limit: 15,
@@ -15,7 +15,7 @@ export const SEO_TOOLS = [
     related: ['serp-snippet-preview', 'canonical-url-checker', 'meta-tags-preview', 'word-counter'],
   },
   {
-    id: 'canonical-url-checker', short: 'Canonical', icon: 'link', title: 'Canonical URL Checker',
+    id: 'canonical-url-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard; the canonical target is requested', short: 'Canonical', icon: 'link', title: 'Canonical URL Checker',
     summary: 'Verify the canonical tag or header, its target and conflicts.',
     description: 'Check a page\'s canonical URL: tag and Link header, self-reference, HTTP/HTTPS and host mismatches, and whether the canonical target responds with 200.',
     fields: [PAGE(), UA()], example: { url: 'https://www.iana.org/domains/reserved' }, expect: /canonical/i, limit: 12,
@@ -24,7 +24,7 @@ export const SEO_TOOLS = [
     related: ['meta-tag-checker', 'redirect-checker', 'hreflang-checker'],
   },
   {
-    id: 'robots-txt-checker', short: 'robots.txt', icon: 'robot', title: 'Robots.txt Checker', featured: true,
+    id: 'robots-txt-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard for /robots.txt', short: 'robots.txt', icon: 'robot', title: 'Robots.txt Checker', featured: true,
     summary: 'Parse robots.txt, find errors and test whether a URL is blocked.',
     description: 'Fetch and validate a site\'s robots.txt, list user-agent groups and sitemaps, and test whether Googlebot, Bingbot, GPTBot and others may crawl a path.',
     fields: [F.urlOrDomain({ label: 'Website', hint: 'The robots.txt of this site\'s origin is fetched.' }), F.text('path', 'Path to test (optional)', { placeholder: '/blog/post?id=1', hint: 'Starts with /. Defaults to the path of the URL above.', maxLength: 500, pattern: '^/[^\\s]*$', patternMessage: 'The path must start with / and contain no spaces.' }), UA()],
@@ -34,7 +34,7 @@ export const SEO_TOOLS = [
     related: ['xml-sitemap-validator', 'robots-txt-ai-rules-checker', 'googlebot-access-checker'],
   },
   {
-    id: 'xml-sitemap-validator', short: 'Sitemap validator', icon: 'sitemap', title: 'XML Sitemap Validator', featured: true,
+    id: 'xml-sitemap-validator', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard for the sitemap (and robots.txt to find it); HEAD to 5 sample URLs', short: 'Sitemap validator', icon: 'sitemap', title: 'XML Sitemap Validator', featured: true,
     summary: 'Validate sitemap XML, URL rules, dates and sampled URL status.',
     description: 'Validate an XML sitemap or sitemap index: well-formed XML, namespace, limits, absolute URLs, duplicates, lastmod format and status of sample URLs.',
     fields: [F.urlOrDomain({ label: 'Sitemap URL or website', hint: 'Enter a website to look for /sitemap.xml and the Sitemap lines in robots.txt, or the exact sitemap URL (.xml or .xml.gz).' }), UA()],
@@ -44,7 +44,7 @@ export const SEO_TOOLS = [
     related: ['sitemap-url-extractor', 'robots-txt-checker', 'broken-link-checker'],
   },
   {
-    id: 'sitemap-url-extractor', short: 'Sitemap URLs', icon: 'file-export', title: 'Sitemap URL Extractor',
+    id: 'sitemap-url-extractor', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard for the sitemap and up to 6 child sitemaps', short: 'Sitemap URLs', icon: 'file-export', title: 'Sitemap URL Extractor',
     summary: 'List every URL in a sitemap with lastmod, ready for CSV export.',
     description: 'Extract all URLs from an XML sitemap or sitemap index, with lastmod, changefreq and priority, and download them as CSV.',
     fields: [F.urlOrDomain({ label: 'Sitemap URL or website', hint: 'A website address looks for /sitemap.xml and robots.txt Sitemap lines.' }), F.select('max', 'Maximum URLs to show', [{ value: '200', label: '200' }, { value: '1000', label: '1,000' }, { value: '5000', label: '5,000' }], '1000'), UA()],
@@ -54,16 +54,16 @@ export const SEO_TOOLS = [
     related: ['xml-sitemap-validator', 'broken-link-checker', 'robots-txt-checker'],
   },
   {
-    id: 'hreflang-checker', short: 'Hreflang', icon: 'language', title: 'Hreflang Checker',
+    id: 'hreflang-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard; up to 6 alternates requested', short: 'Hreflang', icon: 'language', title: 'Hreflang Checker',
     summary: 'Validate hreflang codes, self-reference and return links between alternates.',
     description: 'Check hreflang annotations in HTML and HTTP headers: language codes, duplicates, x-default, self-reference and reciprocal return links.',
     fields: [PAGE(), UA()], example: { url: 'https://www.cloudflare.com/' }, expect: /hreflang/i, limit: 8,
-    about: 'Reads alternate-language links from the page and the Link header, validates the codes and requests up to six alternates to confirm each links back to the page.',
+    about: 'Reads alternate-language links from the page and the Link header, checks the codes against the ISO 639-1, ISO 15924 and ISO 3166-1 code lists of the runtime (ICU data), and requests up to six alternates to confirm each links back to the page.',
     limits: ['hreflang declared in XML sitemaps is not checked.', 'At most six alternates are requested for return-link verification.', 'Annotations added by JavaScript are not seen.'],
     related: ['canonical-url-checker', 'meta-tag-checker', 'xml-sitemap-validator'],
   },
   {
-    id: 'schema-markup-validator', short: 'Schema markup', icon: 'diagram-project', title: 'Schema Markup Validator', featured: true,
+    id: 'schema-markup-validator', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'Schema markup', icon: 'diagram-project', title: 'Schema Markup Validator', featured: true,
     summary: 'Extract JSON-LD and check types for required and recommended properties.',
     description: 'Validate JSON-LD structured data on a page: syntax, @context, and required and recommended properties for common schema.org types.',
     fields: [PAGE(), UA()], example: { url: 'https://www.cloudflare.com/' }, expect: /JSON-LD/i, limit: 15,
@@ -72,7 +72,7 @@ export const SEO_TOOLS = [
     related: ['structured-data-checker', 'meta-tag-checker', 'heading-structure-checker'],
   },
   {
-    id: 'heading-structure-checker', short: 'Headings', icon: 'heading', title: 'Heading Structure Checker',
+    id: 'heading-structure-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'Headings', icon: 'heading', title: 'Heading Structure Checker',
     summary: 'Show the h1–h6 outline and flag missing, repeated or skipped levels.',
     description: 'Check a page\'s heading structure: h1 count, skipped levels, empty and duplicate headings, with the full document outline.',
     fields: [PAGE(), UA()], example: { url: 'https://www.iana.org/domains/reserved' }, expect: /heading/i, limit: 20,
@@ -81,7 +81,7 @@ export const SEO_TOOLS = [
     related: ['meta-tag-checker', 'image-alt-checker', 'internal-link-checker', 'word-counter'],
   },
   {
-    id: 'image-alt-checker', short: 'Image alt', icon: 'image', title: 'Image Alt Text Checker',
+    id: 'image-alt-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'Image alt', icon: 'image', title: 'Image Alt Text Checker',
     summary: 'Find images with missing, empty, long or file-name alt text.',
     description: 'Check every image on a page for a missing alt attribute, empty alt on linked images, overly long alt text and file names used as alt.',
     fields: [PAGE(), UA()], example: { url: 'https://www.cloudflare.com/' }, expect: /image/i, limit: 20,
@@ -90,7 +90,7 @@ export const SEO_TOOLS = [
     related: ['broken-image-checker', 'heading-structure-checker', 'internal-link-checker'],
   },
   {
-    id: 'internal-link-checker', short: 'Internal links', icon: 'sitemap', title: 'Internal Link Checker',
+    id: 'internal-link-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'Internal links', icon: 'sitemap', title: 'Internal Link Checker',
     summary: 'List internal links with anchor text and flag empty or generic anchors.',
     description: 'Analyze a page\'s internal and external links: anchor text quality, nofollow attributes, http links on https sites and unique targets.',
     fields: [PAGE(), UA()], example: { url: 'https://www.iana.org/' }, expect: /internal link/i, limit: 20,
@@ -99,17 +99,17 @@ export const SEO_TOOLS = [
     related: ['broken-link-checker', 'heading-structure-checker', 'sitemap-url-extractor'],
   },
   {
-    id: 'broken-image-checker', short: 'Broken images', icon: 'file-image', title: 'Broken Image Checker',
+    id: 'broken-image-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard; HEAD/GET to each image', short: 'Broken images', icon: 'file-image', title: 'Broken Image Checker',
     summary: 'Request every image URL on a page and report errors or non-image responses.',
     description: 'Find broken images on a page: each image URL is requested and checked for 4xx/5xx errors and non-image responses.',
     fields: [PAGE(), F.number('offset', 'Start at image', { min: 0, max: 5000, default: 0, hint: 'Use the value shown in the result to continue a long list.' }), UA()],
     example: { url: 'https://www.cloudflare.com/' }, expect: /image/i, limit: 8,
     about: 'Collects unique image URLs (src, or the first srcset candidate) and requests each with HEAD, falling back to GET.',
-    limits: ['At most 40 images per run because each is a real upstream request.', 'Lazy-loaded images that use data-src are not evaluated.', 'Servers that block automated requests cannot be judged.'],
+    limits: ['At most 40 images per run because each is a real upstream request; images on many different hosts use more of the per-run upstream budget (two DNS lookups per new host), so such pages stop earlier.', 'Lazy-loaded images that use data-src are not evaluated.', 'Servers that block automated requests cannot be judged.'],
     related: ['image-alt-checker', 'broken-link-checker', 'website-response-checker'],
   },
   {
-    id: 'serp-snippet-preview', short: 'SERP preview', icon: 'magnifying-glass', title: 'SERP Snippet Preview',
+    id: 'serp-snippet-preview', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'SERP preview', icon: 'magnifying-glass', title: 'SERP Snippet Preview',
     summary: 'Preview how the page title, description and URL may look in search results.',
     description: 'Preview a page\'s search result snippet from its title, meta description and URL on desktop and mobile, with truncation warnings.',
     fields: [PAGE(), UA()], example: { url: 'https://www.iana.org/domains/reserved' }, expect: /preview/i, limit: 20,
@@ -118,7 +118,7 @@ export const SEO_TOOLS = [
     related: ['meta-tag-checker', 'meta-tags-preview', 'canonical-url-checker', 'word-counter'],
   },
   {
-    id: 'keyword-density-checker', short: 'Keyword density', icon: 'chart-simple', title: 'Keyword Density Checker',
+    id: 'keyword-density-checker', sources: 'Live HTTP request(s) from Cloudflare to the target, through the SSRF guard', short: 'Keyword density', icon: 'chart-simple', title: 'Keyword Density Checker',
     summary: 'Count the most frequent words and phrases in a page, or one focus keyword.',
     description: 'Analyze the visible text of a page for the most frequent one-, two- and three-word phrases, and check a focus keyword in title, h1 and description.',
     fields: [PAGE(), F.text('keyword', 'Focus keyword (optional)', { placeholder: 'domain names', maxLength: 80 }), UA()],
@@ -128,7 +128,7 @@ export const SEO_TOOLS = [
     related: ['word-counter', 'heading-structure-checker', 'meta-tag-checker'],
   },
   {
-    id: 'word-counter', mode: 'client', short: 'Word counter', icon: 'file-lines', title: 'Word Counter',
+    id: 'word-counter', sources: 'Runs in the browser; no network request', mode: 'client', short: 'Word counter', icon: 'file-lines', title: 'Word Counter',
     summary: 'Count words, characters, sentences and reading time in your browser.',
     description: 'Count words, characters, sentences, paragraphs and estimated reading time of any text. Everything runs in your browser.',
     fields: [F.textarea('text', 'Text', { required: true, rows: 10, placeholder: 'Paste or type text here', maxLength: 500000 })], action: 'Count',

@@ -39,6 +39,8 @@ export function parseHtml(html) {
   const n = html.length;
   let inHead = false;
   let skipText = 0; // depth inside script/style/noscript/template
+  // Depth inside <svg>/<math>: their <title> is an accessible name for the graphic, not the document title.
+  let foreignDepth = 0;
   let heading = null; // {level, text, start}
   let anchor = null;
   let button = null;
@@ -67,7 +69,9 @@ export function parseHtml(html) {
       if (quote) { if (c === quote) quote = null; } else if (c === '"' || c === "'") quote = c; else if (c === '>') break;
       j++;
     }
-    const attrSrc = html.slice(i + m[0].length, j).replace(/\/\s*$/, '');
+    const rawAttrs = html.slice(i + m[0].length, j);
+    const selfClosing = /\/\s*$/.test(rawAttrs);
+    const attrSrc = rawAttrs.replace(/\/\s*$/, '');
     i = j + 1;
     out.tagCount++;
 
@@ -84,6 +88,7 @@ export function parseHtml(html) {
       raw = end === -1 ? rest : rest.slice(0, end);
       i += end === -1 ? rest.length : end + rest.match(re)[0].length;
     }
+    if ((name === 'svg' || name === 'math') && !selfClosing) foreignDepth++;
     onOpen(name, attrs, raw);
   }
   out.text = collapse(textParts.join(' '));
@@ -103,7 +108,7 @@ export function parseHtml(html) {
       case 'html': out.lang = attrs.lang ?? null; out.htmlAttrs = attrs; break;
       case 'head': inHead = true; break;
       case 'body': out.hasBody = true; inHead = false; break;
-      case 'title': out.titleCount++; if (out.title === null) out.title = collapse(decodeEntities(raw || '')); break;
+      case 'title': if (foreignDepth > 0 || skipText > 0) break; out.titleCount++; if (out.title === null) out.title = collapse(decodeEntities(raw || '')); break;
       case 'base': if (out.base === null) out.base = attrs.href ?? ''; break;
       case 'meta': out.meta.push(attrs); break;
       case 'link': out.links.push(attrs); if (attrs.href) out.resources.push({ tag: 'link', attr: 'href', url: attrs.href, rel: attrs.rel || '' }); break;
@@ -113,6 +118,9 @@ export function parseHtml(html) {
         break;
       case 'style': out.styles.push({ ...attrs, text: raw || '' }); break;
       case 'img': {
+        // Content of <template> is inert and <noscript> is not rendered when scripts run (browsers, Google's renderer), so
+        // images there are not page images (typical case: a tracking pixel in <noscript>).
+        if (skipText > 0) break;
         out.images.push({ src: attrs.src ?? null, srcset: attrs.srcset ?? null, alt: 'alt' in attrs ? attrs.alt : null, width: attrs.width ?? null, height: attrs.height ?? null, loading: attrs.loading ?? null, role: attrs.role ?? null, ariaHidden: attrs['aria-hidden'] ?? null, insideAnchor: Boolean(anchor) });
         if (attrs.src) out.resources.push({ tag: 'img', attr: 'src', url: attrs.src });
         break;
@@ -130,13 +138,14 @@ export function parseHtml(html) {
       case 'noscript': skipText++; break;
       case 'template': skipText++; break;
       default:
-        if (/^h[1-6]$/.test(name)) { heading = { level: Number(name[1]), text: '' }; out.headings.push(heading); }
+        if (/^h[1-6]$/.test(name) && skipText === 0) { heading = { level: Number(name[1]), text: '' }; out.headings.push(heading); }
     }
     if (name === 'img' && anchor) anchor.hasImage = true;
   }
 
   function onClose(name) {
     if (name === 'head') inHead = false;
+    else if (name === 'svg' || name === 'math') foreignDepth = Math.max(0, foreignDepth - 1);
     else if (name === 'a' && anchor) { anchor.text = collapse(anchor.text); anchor = null; }
     else if (/^h[1-6]$/.test(name) && heading) { heading.text = collapse(heading.text); heading = null; }
     else if (name === 'button') button = null;
@@ -152,6 +161,33 @@ export function metaContent(page, key) {
   return m ? m.content ?? '' : null;
 }
 export const metaAll = (page, key) => page.meta.filter((x) => (x.name || '').toLowerCase() === key.toLowerCase() || (x.property || '').toLowerCase() === key.toLowerCase());
+
+/**
+ * URLs of a srcset attribute, parsed as the HTML standard does: a candidate URL is a run of non-whitespace (it may contain
+ * commas, as image CDNs use them in paths), trailing commas end it, and descriptors follow whitespace up to the next comma.
+ */
+export function srcsetUrls(srcset) {
+  const out = [];
+  const s = String(srcset ?? '');
+  let i = 0;
+  while (i < s.length) {
+    while (i < s.length && /[\s,]/.test(s[i])) i++;
+    if (i >= s.length) break;
+    let j = i;
+    while (j < s.length && !/\s/.test(s[j])) j++;
+    let url = s.slice(i, j);
+    const endsCandidate = /,+$/.test(url);
+    url = url.replace(/,+$/, '');
+    if (url) out.push(url);
+    i = j;
+    if (!endsCandidate) {
+      // skip descriptors (inside parentheses commas do not separate candidates)
+      let depth = 0;
+      while (i < s.length && (depth > 0 || s[i] !== ',')) { if (s[i] === '(') depth++; else if (s[i] === ')') depth = Math.max(0, depth - 1); i++; }
+    }
+  }
+  return out;
+}
 
 /** Resolve a possibly relative reference against a base URL; returns null when unparseable or non-http(s). */
 export function resolveUrl(ref, base) {

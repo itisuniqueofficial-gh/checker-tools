@@ -3,7 +3,7 @@
 import { apiGet } from '../../core/api-client.js';
 import { AppError } from '../../core/error-handler.js';
 import { h, icon } from '../../core/dom.js';
-import { emptyState, errorState, loadingState } from '../../components/loading.js';
+import { cacheNotice, emptyState, errorState, loadingState } from '../../components/loading.js';
 import { announce, copyText } from '../../components/notifications.js';
 import '../../components/navigation.js';
 
@@ -42,7 +42,7 @@ export function mountTool(cfg) {
 
   const setState = (state, ...nodes) => {
     results.dataset.state = state;
-    results.replaceChildren(...nodes);
+    results.replaceChildren(...nodes.filter(Boolean)); // replaceChildren would print "null" for an absent node
   };
   const showFormError = (msg) => {
     formError.textContent = msg || '';
@@ -66,17 +66,20 @@ export function mountTool(cfg) {
     const problem = cfg.validate(values);
     showFormError(problem);
     if (problem) return;
-    controller = new AbortController();
+    const current = new AbortController();
+    controller = current;
     busy(true);
     setState('loading', loadingState(cfg.loadingText));
     try {
       const { path, params } = cfg.request(values);
-      const data = await apiGet(path, params, { signal: controller.signal });
+      const data = await apiGet(path, params, { signal: current.signal });
+      // Cancel or Clear took over while the request was in flight.
+      if (current !== controller) return;
       const text = cfg.toText(data);
       const tools = h('div', { class: 'result-tools' },
         h('button', { type: 'button', class: 'btn', onclick: () => copyText(text, 'Results copied') }, icon('copy'), h('span', {}, 'Copy results')),
         h('button', { type: 'button', class: 'btn', onclick: () => copyText(JSON.stringify(data, null, 2), 'JSON copied') }, icon('code'), h('span', {}, 'Copy JSON')));
-      setState('result', tools, cfg.render(data, values));
+      setState('result', tools, cacheNotice(data), cfg.render(data, values));
       const share = new URLSearchParams();
       for (const [k, v] of Object.entries(values)) if (typeof v === 'string' && v) share.set(k, v);
       history.replaceState(null, '', `${window.location.pathname}?${share}`);
@@ -84,6 +87,7 @@ export function mountTool(cfg) {
       results.focus({ preventScroll: false });
       announce(`Results ready: ${results.querySelectorAll('.result-block').length} section(s) shown below.`);
     } catch (err) {
+      if (current !== controller) return;
       if (err?.name === 'AbortError') {
         setState('empty', emptyState('Request cancelled.'));
       } else if (err instanceof AppError) {
@@ -93,9 +97,21 @@ export function mountTool(cfg) {
         setState('error', errorState('Unexpected error', 'Something went wrong while showing the result.'));
       }
     } finally {
-      controller = null;
-      busy(false);
+      if (controller === current) {
+        controller = null;
+        busy(false);
+      }
     }
+  }
+
+  /** Stop the running request and release the form at once, so a late response can never overwrite later state. */
+  function stop(message) {
+    if (!controller) return false;
+    controller.abort();
+    controller = null;
+    busy(false);
+    if (message) setState('empty', emptyState(message));
+    return true;
   }
 
   form.addEventListener('input', () => form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid')));
@@ -103,9 +119,9 @@ export function mountTool(cfg) {
     e.preventDefault();
     run();
   });
-  cancel.addEventListener('click', () => controller?.abort());
+  cancel.addEventListener('click', () => { if (stop('Request cancelled.')) announce('Request cancelled.'); });
   form.addEventListener('reset', () => {
-    controller?.abort();
+    stop();
     showFormError('');
     setState('empty', initialEmpty.cloneNode(true));
     announce('Form cleared.');

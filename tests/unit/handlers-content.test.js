@@ -136,6 +136,6 @@ test('hreflang-checker verifies return links', async () => {
   const a = '<link rel="alternate" hreflang="en" href="https://hl.test/en"><link rel="alternate" hreflang="de" href="https://hl.test/de"><link rel="alternate" hreflang="xx_YY" href="https://hl.test/bad">';
   const web = { 'https://hl.test/en': page(a), 'https://hl.test/de': page('<link rel="alternate" hreflang="de" href="https://hl.test/de">'), 'https://hl.test/bad': page('x') };
   const r = await run('hreflang-checker', { url: 'https://hl.test/en' }, web, ['hl.test']);
-  assert.ok(titles(r).includes('1 invalid language code(s)'));
+  assert.ok(titles(r).includes('1 invalid hreflang value'));
   assert.ok(titles(r).includes('Missing return link from de'));
 });

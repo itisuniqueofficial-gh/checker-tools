@@ -1,7 +1,7 @@
 // DNS & network category handlers (the original ten tools keep their own routes in functions/api/).
 import { AppError } from '../../core/error-handler.js';
 import { cell, finding, kvSection, listSection, makeReport, tableSection } from '../../core/report.js';
-import { classifyIp, ipVersion } from '../../core/validators.js';
+import { classifyIp, ipToBytes, ipVersion } from '../../core/validators.js';
 import { parseAsn } from '../../core/field-validation.js';
 import { daysUntil, formatDate } from '../../core/formatters.js';
 import { queryDns, reverseName } from '../../services/dns-service.js';
@@ -13,36 +13,89 @@ import { geolocate } from '../../providers/ipgeo.js';
 import { announcedPrefixes, asOverview, RIPESTAT } from '../../providers/ripestat.js';
 import { certspotter, crtsh, hackertarget, normalizeNames } from '../../providers/subdomains.js';
 import { reverseIp } from '../../providers/hackertarget.js';
-import { abuseIpdb, blocklistDe, checkDnsbls, torExitCheck } from '../../providers/reputation.js';
+import { abuseIpdb, blocklistDe, checkDnsbls, ipKey, torExitCheck } from '../../providers/reputation.js';
 import { dnssecValidator } from './security.js';
 import { pluralize } from '../helpers.js';
 
 const worst = (fs) => (fs.some((f) => ['critical', 'high'].includes(f.severity)) ? 'fail' : fs.some((f) => ['medium', 'low'].includes(f.severity)) ? 'warn' : 'pass');
 const q = (ctx, name, type, provider) => queryDns({ name, type, provider, fetchFn: ctx.fetchFn, signal: ctx.signal });
 const values = (r, type) => r.answers.filter((a) => a.type === type).map((a) => a.value);
+const answered = (r) => r.status === 'NOERROR' || r.status === 'NXDOMAIN';
+
+/** Canonical text of an IP literal: IPv4-mapped IPv6 becomes dotted IPv4, other IPv6 is lower case and zero-compressed (RFC 5952). */
+export function canonicalIp(ip) {
+  const b = ipToBytes(ip);
+  if (!b) return ip;
+  if (b.length === 4) return b.join('.');
+  if (b.slice(0, 10).every((x) => x === 0) && b[10] === 0xff && b[11] === 0xff) return b.slice(12).join('.');
+  const g = [];
+  for (let i = 0; i < 16; i += 2) g.push((b[i] << 8) | b[i + 1]);
+  let best = { at: -1, len: 0 };
+  for (let i = 0; i < 8;) {
+    if (g[i] !== 0) { i++; continue; }
+    let j = i;
+    while (j < 8 && g[j] === 0) j++;
+    if (j - i > best.len) best = { at: i, len: j - i };
+    i = j;
+  }
+  const hex = (arr) => arr.map((x) => x.toString(16)).join(':');
+  if (best.len < 2) return hex(g);
+  return `${hex(g.slice(0, best.at))}::${hex(g.slice(best.at + best.len))}`;
+}
+// A dotted quad with a leading zero (01.1.1.1) means octal to some resolvers and decimal to others, so it is refused, not guessed.
+const hasLeadingZeroOctet = (ip) => ip.includes('.') && ip.slice(ip.lastIndexOf(':') + 1).split('.').some((o) => o.length > 1 && o.startsWith('0'));
+
+/** Reserved and special-purpose AS numbers (RFC 6996, 5398, 7300, 6793, 1930). */
+export function asnNote(n) {
+  if (n === 0) return 'AS0 is reserved and means "no origin" (RFC 7607).';
+  if (n === 23456) return 'AS23456 is AS_TRANS, a placeholder for 4-byte ASNs (RFC 6793), not a real network.';
+  if (n >= 64496 && n <= 64511) return 'This AS number is reserved for documentation (RFC 5398).';
+  if (n >= 64512 && n <= 65534) return 'This is a private-use AS number (RFC 6996); it is not routed on the public internet.';
+  if (n === 65535 || n === 4294967295) return 'This AS number is reserved (RFC 7300).';
+  if (n >= 65536 && n <= 65551) return 'This AS number is reserved for documentation (RFC 5398).';
+  if (n >= 4200000000 && n <= 4294967294) return 'This is a private-use 4-byte AS number (RFC 6996); it is not routed on the public internet.';
+  return null;
+}
 
 /* ------------------------------------------------------------------ Reverse DNS */
 async function reverseDnsChecker(v, ctx) {
-  const ip = v.ip;
+  if (hasLeadingZeroOctet(v.ip)) throw new AppError('INVALID_INPUT', `${v.ip} has an octet with a leading zero, which is ambiguous (octal or decimal). Write the address without leading zeros.`, 400, { field: 'ip' });
+  // Compare addresses by value, not by spelling: 2606:4700:4700:0:0:0:0:1111 and ::ffff:1.1.1.1 are the same addresses as their short forms.
+  const ip = canonicalIp(v.ip);
   const cls = classifyIp(ip);
   if (!cls?.public) return makeReport({ status: 'warn', target: ip, headline: `${ip} is not a public address (${cls?.category}), so it has no public reverse DNS.`, findings: [finding('info', 'Private or reserved address', { evidence: cls?.category, remediation: 'Enter a public IP address.' })] });
   const ptr = await q(ctx, reverseName(ip), 'PTR');
   const names = values(ptr, 'PTR');
   const findings = [];
+  const unavailable = [];
   const rows = [];
+  const wanted = ipKey(ip);
+  const type = ipVersion(ip) === 4 ? 'A' : 'AAAA';
   for (const name of names.slice(0, 5)) {
-    const fwd = await q(ctx, name, ipVersion(ip) === 4 ? 'A' : 'AAAA');
-    const addrs = values(fwd, ipVersion(ip) === 4 ? 'A' : 'AAAA');
-    const confirmed = addrs.map((a) => a.toLowerCase()).includes(ip);
+    const fwd = await q(ctx, name, type);
+    const addrs = values(fwd, type);
+    if (!answered(fwd)) {
+      // A failed forward lookup shows nothing about the record, so it is neither a match nor a mismatch.
+      rows.push({ name, forward: fwd.status, confirmed: cell('Could not check', 'unknown') });
+      unavailable.push({ what: `Forward lookup of ${name}`, reason: `${fwd.status}${fwd.error ? `: ${fwd.error}` : ''}` });
+      continue;
+    }
+    const confirmed = addrs.some((a) => ipKey(a) === wanted);
     rows.push({ name, forward: addrs.join(', ') || fwd.status, confirmed: confirmed ? cell('Yes (forward-confirmed)', 'ok') : cell('No', 'err') });
     if (!confirmed) findings.push(finding('medium', `PTR ${name} does not resolve back to ${ip}`, { evidence: `${name} resolves to ${addrs.join(', ') || fwd.status}.`, remediation: 'Make the forward (A/AAAA) record for the PTR name point to the same IP. Mail servers and some services require forward-confirmed reverse DNS.' }));
   }
   if (names.length > 1) findings.push(finding('low', `${names.length} PTR records`, { evidence: names.join(', '), remediation: 'Use a single PTR record; some software only reads the first.' }));
-  if (!names.length) findings.push(finding(ptr.status === 'NXDOMAIN' || ptr.status === 'NOERROR' ? 'low' : 'medium', ptr.status === 'NOERROR' || ptr.status === 'NXDOMAIN' ? 'No PTR record' : `PTR lookup failed (${ptr.status})`, { evidence: reverseName(ip), remediation: 'Ask the owner of the IP block (your hosting provider or ISP) to set a PTR record. Mail servers need one to avoid rejection.' }));
+  const ptrOk = answered(ptr);
+  if (!names.length && ptrOk) findings.push(finding('low', 'No PTR record', { evidence: reverseName(ip), remediation: 'Ask the owner of the IP block (your hosting provider or ISP) to set a PTR record. Mail servers need one to avoid rejection.' }));
+  if (!names.length && !ptrOk) {
+    findings.push(finding('medium', `PTR lookup failed (${ptr.status})`, { evidence: `${reverseName(ip)}${ptr.error ? `: ${ptr.error}` : ''}`, remediation: 'Retry. A failed lookup does not show whether a PTR record exists.' }));
+    unavailable.push({ what: 'PTR lookup', reason: `${ptr.status}${ptr.error ? `: ${ptr.error}` : ''}` });
+  }
+  const allConfirmed = rows.length > 0 && rows.every((r) => r.confirmed.text.startsWith('Yes'));
   return makeReport({
-    target: ip, findings, status: findings.length ? worst(findings) : 'pass',
-    headline: names.length ? `${ip} reverse-resolves to ${names[0]}${names.length > 1 ? ` (+${names.length - 1} more)` : ''}${rows.every((r) => r.confirmed.text.startsWith('Yes')) ? ', forward-confirmed' : ''}.` : `${ip} has no PTR record.`,
-    sections: [kvSection('Lookup', [['Reverse name', reverseName(ip), true], ['Resolver', ptr.resolver]]), ...(rows.length ? [tableSection('PTR records', [{ key: 'name', label: 'PTR hostname', mono: true }, { key: 'forward', label: 'Forward lookup', mono: true }, { key: 'confirmed', label: 'Matches IP' }], rows)] : [])],
+    target: ip, findings, unavailable, status: findings.length ? worst(findings) : unavailable.length ? 'warn' : 'pass',
+    headline: names.length ? `${ip} reverse-resolves to ${names[0]}${names.length > 1 ? ` (+${names.length - 1} more)` : ''}${allConfirmed ? ', forward-confirmed' : ''}.` : ptrOk ? `${ip} has no PTR record.` : `The PTR lookup for ${ip} failed (${ptr.status}); it is not known whether a PTR record exists.`,
+    sections: [kvSection('Lookup', [['Address (canonical form)', ip, true], ['Reverse name', reverseName(ip), true], ['Resolver', ptr.resolver]]), ...(rows.length ? [tableSection('PTR records', [{ key: 'name', label: 'PTR hostname', mono: true }, { key: 'forward', label: 'Forward lookup', mono: true }, { key: 'confirmed', label: 'Matches IP' }], rows)] : [])],
     providers: [{ name: ptr.resolver, status: ptr.status }],
   });
 }
@@ -75,8 +128,10 @@ async function asnLookup(v, ctx) {
   if (!ov.ok) unavailable.push({ what: 'AS overview', reason: ov.error });
   if (!ov.ok && !cymru[4]) return makeReport({ status: 'fail', target: `AS${asnNumber}`, headline: `No data was available for AS${asnNumber}.`, providers, unavailable, findings: [finding('medium', 'AS not found or sources unavailable', { evidence: ov.error || 'Team Cymru has no name for this AS.', remediation: 'Check the AS number, or retry later.' })] });
   const holder = ov.holder || cymru[4];
+  const special = asnNote(asnNumber);
   return makeReport({
     status: 'info', target: `AS${asnNumber}`, providers, unavailable,
+    findings: special ? [finding('info', 'Reserved or special-purpose AS number', { evidence: special, remediation: 'Registry and routing data below may be empty or not meaningful for this number.' })] : [],
     headline: `AS${asnNumber}${holder ? ` is ${holder}` : ''}${ov.ok ? (ov.announced ? ', currently announced' : ', not currently announced') : ''}${pre.ok ? `, ${pre.v4.length} IPv4 and ${pre.v6.length} IPv6 prefix(es)` : ''}.`,
     sections: [kvSection('Autonomous system', [['AS number', `AS${asnNumber}`], ['Holder', holder], ['Announced', ov.ok ? (ov.announced ? 'Yes' : 'No') : undefined], ['Registry', cymru[2] ? cymru[2].toUpperCase() : undefined], ['Country', cymru[1]], ['Allocated', cymru[3]], ['Block', ov.block ? `${ov.block.resource} (${ov.block.name})` : undefined]]),
       ...(pre.ok ? [tableSection(`Announced prefixes (${pre.prefixes.length}${pre.prefixes.length > 500 ? ', first 500 shown' : ''})`, [{ key: 'prefix', label: 'Prefix', mono: true }, { key: 'family', label: 'Family', nowrap: true }], pre.prefixes.slice(0, 500).map((p) => ({ prefix: p, family: p.includes(':') ? 'IPv6' : 'IPv4' })))] : [])],
@@ -123,6 +178,7 @@ async function subdomainChecker(v, ctx) {
   const { hosts, wildcards } = normalizeNames(raw, domain);
   const rows = hosts.map((h) => ({ host: h, state: cell('Not checked', 'unknown'), records: '-' }));
   let checked = 0;
+  const dangling = [];
   if (v.resolve) {
     // each name costs one DNS-over-HTTPS request; leave headroom for providers already used
     const room = Math.max(0, ctx.budget.remaining - 2);
@@ -131,24 +187,42 @@ async function subdomainChecker(v, ctx) {
       while (cursor < rows.length && checked < room) {
         const row = rows[cursor++];
         checked++;
-        const r = await q(ctx, row.host, 'A');
-        const cname = values(r, 'CNAME')[0];
-        const a = values(r, 'A');
-        if (a.length || cname) row.state = cell('Resolves', 'ok');
-        else if (r.status === 'NXDOMAIN') row.state = cell('No DNS record', 'err');
-        else if (r.status === 'NOERROR') row.state = cell('No A record', 'warn');
-        else row.state = cell(`Lookup ${r.status}`, 'unknown');
-        row.records = [cname ? `CNAME ${cname}` : '', ...a.slice(0, 3)].filter(Boolean).join(', ') || '-';
+        try {
+          const r = await q(ctx, row.host, 'A');
+          const cname = values(r, 'CNAME')[0];
+          let a = values(r, 'A');
+          let aaaa = [];
+          // An IPv6-only host has no A record; ask for AAAA before saying it does not resolve.
+          if (!a.length && !cname && r.status === 'NOERROR' && ctx.budget.remaining > 3) aaaa = values(await q(ctx, row.host, 'AAAA'), 'AAAA');
+          const addrs = [...a, ...aaaa];
+          if (cname && r.status === 'NXDOMAIN') {
+            // The alias points at a name that does not exist: a takeover candidate, not a working host.
+            row.state = cell('Dangling CNAME', 'err');
+            dangling.push({ host: row.host, target: cname });
+          } else if (addrs.length && r.status === 'NOERROR') row.state = cell('Resolves', 'ok');
+          else if (cname && r.status === 'NOERROR') row.state = cell('CNAME without address', 'warn');
+          else if (r.status === 'NXDOMAIN') row.state = cell('No DNS record', 'err');
+          else if (r.status === 'NOERROR') row.state = cell('No A or AAAA record', 'warn');
+          else row.state = cell(`Lookup ${r.status}`, 'unknown');
+          a = addrs;
+          row.records = [cname ? `CNAME ${cname}` : '', ...a.slice(0, 3)].filter(Boolean).join(', ') || '-';
+        } catch (err) {
+          if (err?.code !== 'SUBREQUEST_BUDGET') throw err;
+          row.state = cell('Not checked', 'unknown'); // the request budget ran out mid-way
+        }
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
   }
   const resolving = rows.filter((r) => r.state.text === 'Resolves').length;
   const notes = ['Names come from Certificate Transparency logs and passive DNS datasets. The list is never complete: subdomains without a public certificate (and wildcard-covered names) are not shown.'];
+  const findings = dangling.map((d) => finding('medium', `Dangling CNAME: ${d.host}`, { evidence: `${d.host} is an alias for ${d.target}, which does not exist (NXDOMAIN).`, remediation: 'Remove the record, or re-create the target. A dangling alias to a third-party service can allow subdomain takeover if someone else can claim the target name.' }));
+  const truncatedSource = providers.find((p) => p.name === 'Cert Spotter (SSLMate)' && /first \d+ page/.test(p.note || ''));
+  if (truncatedSource) notes.push(`Cert Spotter returns 100 certificates per page, oldest first. Only ${truncatedSource.note.match(/first (\d+) page/)[1]} page(s) were read to stay within the upstream request limit, so names that appear only on newer certificates may be missing.`);
   if (v.resolve && checked < rows.length) notes.push(`DNS resolution was checked for the first ${checked} of ${rows.length} names because each lookup is a real upstream request; the rest show “Not checked”.`);
-  if (!v.resolve) notes.push('Resolution checks were skipped.');
+  if (!v.resolve) notes.push('Resolution checks were skipped because the resolve option is off.');
   return makeReport({
-    status: 'info', target: domain, providers, unavailable,
+    status: findings.length ? worst(findings) : 'info', target: domain, providers, unavailable, findings,
     headline: `${hosts.length} subdomain name(s) found for ${domain}${v.resolve ? `, ${resolving} of ${checked} checked resolve now` : ''}${wildcards.length ? `; ${wildcards.length} wildcard certificate name(s)` : ''}.`,
     sections: [tableSection('Subdomains', [{ key: 'host', label: 'Hostname', mono: true }, { key: 'state', label: 'DNS now' }, { key: 'records', label: 'Records', mono: true }], rows), ...(wildcards.length ? [listSection('Wildcard names seen in certificates', wildcards)] : [])],
     notes,
@@ -187,14 +261,20 @@ async function mxLookup(v, ctx) {
   const recs = mx.answers.filter((a) => a.type === 'MX').sort((a, b) => a.priority - b.priority);
   const findings = [];
   if (mx.status === 'NXDOMAIN') findings.push(finding('high', 'Domain does not exist', { evidence: 'NXDOMAIN', remediation: 'Check the spelling.' }));
-  const nullMx = recs.length === 1 && (recs[0].value === '' || recs[0].value === '.');
+  const isNull = (r) => r.value === '' || r.value === '.';
+  const nullMx = recs.length === 1 && isNull(recs[0]);
+  // RFC 7505: a null MX must be the only MX record.
+  if (recs.length > 1 && recs.some(isNull)) findings.push(finding('high', 'Null MX is mixed with other MX records', { evidence: recs.map((r) => `${r.priority} ${r.value || '.'}`).join(', '), remediation: 'A null MX (priority 0, target ".") states that the domain accepts no mail and must be the only MX record. Remove either the null MX or the others.' }));
   if (!recs.length && mx.status !== 'NXDOMAIN') {
-    const a = await q(ctx, domain, 'A');
-    findings.push(finding(values(a, 'A').length ? 'medium' : 'high', 'No MX records', { evidence: values(a, 'A').length ? 'Mail is delivered to the A record (implicit MX), which is fragile and unusual.' : 'Nothing will accept mail for this domain.', remediation: 'Publish MX records for your mail provider. If the domain should not receive mail, publish a null MX (priority 0, target ".").' }));
+    // RFC 5321 section 5.1: without MX, mail goes to the domain's address records, A or AAAA.
+    const [a, aaaa] = await Promise.all([q(ctx, domain, 'A'), q(ctx, domain, 'AAAA')]);
+    const implicit = values(a, 'A').length + values(aaaa, 'AAAA').length > 0;
+    const lookupFailed = !answered(a) || !answered(aaaa);
+    findings.push(finding(implicit ? 'medium' : lookupFailed ? 'medium' : 'high', 'No MX records', { evidence: implicit ? 'Mail is delivered to the A or AAAA record (implicit MX), which is fragile and unusual.' : lookupFailed ? `The fallback address lookup failed (A: ${a.status}, AAAA: ${aaaa.status}), so it is unknown whether mail can be delivered.` : 'Nothing will accept mail for this domain.', remediation: 'Publish MX records for your mail provider. If the domain should not receive mail, publish a null MX (priority 0, target ".").' }));
   }
   const rows = [];
   if (!nullMx) {
-    for (const r of recs.slice(0, 8)) {
+    for (const r of recs.filter((x) => !isNull(x)).slice(0, 8)) {
       const [a, aaaa, cn] = ctx.budget.remaining > 4 ? await Promise.all([q(ctx, r.value, 'A'), q(ctx, r.value, 'AAAA'), q(ctx, r.value, 'CNAME')]) : [{ answers: [], status: 'skipped' }, { answers: [], status: 'skipped' }, { answers: [], status: 'skipped' }];
       const v4 = values(a, 'A'); const v6 = values(aaaa, 'AAAA');
       const isCname = cn.answers.some((x) => x.type === 'CNAME');
@@ -227,24 +307,33 @@ async function domainExpiryChecker(v, ctx) {
     if (err instanceof AppError) return makeReport({ status: 'warn', target: v.domain, headline: `Expiry could not be determined: ${err.message}`, unavailable: [{ what: 'Domain expiry date', reason: err.message }], findings: [finding('medium', 'RDAP lookup failed', { evidence: err.message, remediation: err.code === 'UNSUPPORTED_TLD' ? 'This TLD has not published an RDAP service. Check the registrar or the registry\'s website; classic WHOIS (port 43) cannot be queried from this service.' : 'Retry later.' })] });
     throw err;
   }
-  if (!res.found) return makeReport({ status: 'warn', target: v.domain, headline: `${v.domain} is not registered (the registry has no record).`, findings: [finding('info', 'Domain appears unregistered', { evidence: res.message, remediation: 'If you expected it to be registered, check the spelling or whether it has been deleted.' })] });
+  if (!res.found) return makeReport({ status: 'warn', target: v.domain, headline: `${v.domain} is not registered: the registry has no record for ${(res.tried || [v.domain]).join(', ')}.`, findings: [finding('info', 'Domain appears unregistered', { evidence: res.message, remediation: 'If you expected it to be registered, check the spelling or whether it has been deleted.' })] });
   const m = res.merged || res.registry;
-  const exp = m.expiration || res.registry.expiration;
+  const expRaw = m.expiration || res.registry.expiration;
+  // A date with no UTC offset would be read in the server's local zone; RDAP dates are UTC, so say so explicitly.
+  const asUtc = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(d) ? `${d}Z` : d);
+  const exp = expRaw ? asUtc(expRaw) : null;
   const days = exp ? daysUntil(exp) : null;
   const findings = [];
-  if (!exp) findings.push(finding('info', 'No expiration date published', { evidence: 'The RDAP response contains no expiration event.', remediation: 'Some registries do not publish it. Check your registrar account.' }));
+  const queriedNote = res.queried && res.queried !== v.domain ? `${v.domain} is not itself registered, so the registry was asked about ${res.queried} instead.` : null;
+  if (queriedNote) findings.push(finding('info', `Registry data is for ${res.queried}`, { evidence: queriedNote, remediation: 'Subdomains have no registration of their own. The dates and status below belong to the registrable domain that was queried.' }));
+  if (!expRaw) findings.push(finding('info', 'No expiration date published', { evidence: 'The RDAP response contains no expiration event.', remediation: 'Some registries do not publish it. Check your registrar account.' }));
+  else if (days === null) findings.push(finding('info', 'Expiration date not published', { evidence: `The registry returned "${expRaw}", which is not a date.`, remediation: 'Some registries redact or hide the expiration date. Check your registrar account.' }));
   else if (days < 0) findings.push(finding('critical', `Expired ${-days} day(s) ago`, { evidence: formatDate(exp), remediation: 'Renew immediately; most registrars allow a short grace period before deletion.' }));
   else if (days <= 14) findings.push(finding('high', `Expires in ${days} day(s)`, { evidence: formatDate(exp), remediation: 'Renew now and enable auto-renew.' }));
   else if (days <= 45) findings.push(finding('medium', `Expires in ${days} days`, { evidence: formatDate(exp), remediation: 'Renew soon and enable auto-renew.' }));
   const st = m.status || [];
   for (const s of st) if (/pending ?delete|redemption|hold/i.test(s)) findings.push(finding('high', `Domain status: ${s}`, { evidence: st.join(', '), remediation: 'The domain is in a lapsing or suspended state. Contact your registrar.' }));
-  if (!st.some((s) => /transfer ?prohibited/i.test(s))) findings.push(finding('low', 'No transfer lock', { evidence: `Statuses: ${st.join(', ') || 'none'}`, remediation: 'Enable the registrar transfer lock (clientTransferProhibited) to prevent unauthorized transfers.' }));
+  // A registry that publishes no EPP status values at all says nothing about the lock, so it is not "no lock".
+  if (!st.length) findings.push(finding('info', 'No domain status published', { evidence: 'The RDAP response lists no status values, so the transfer lock cannot be judged.', remediation: 'Check the lock in your registrar account.' }));
+  else if (!st.some((s) => /transfer ?prohibited/i.test(s))) findings.push(finding('low', 'No transfer lock', { evidence: `Statuses: ${st.join(', ')}`, remediation: 'Enable the registrar transfer lock (clientTransferProhibited) to prevent unauthorized transfers.' }));
+  const known = days !== null;
   return makeReport({
     target: v.domain, findings, status: findings.length ? worst(findings) : 'pass',
-    headline: exp ? `${v.domain} ${days < 0 ? 'expired' : 'expires'} on ${formatDate(exp)} (${days < 0 ? `${-days} days ago` : `in ${days} days`}).` : `${v.domain} is registered; no expiration date is published.`,
-    sections: [kvSection('Registration (RDAP)', [['Expires', exp ? `${formatDate(exp)}${days !== null ? ` (${days < 0 ? `${-days} days ago` : `in ${days} days`})` : ''}` : undefined], ['Registered', m.registration ? formatDate(m.registration) : undefined], ['Last changed', m.lastChanged ? formatDate(m.lastChanged) : undefined], ['Registrar', m.registrar?.name], ['Status', st.join(', ')], ['Nameservers', (m.nameservers || []).map((n) => n.name).join(', '), true]])],
+    headline: known ? `${v.domain} ${days < 0 ? 'expired' : 'expires'} on ${formatDate(exp)} (${days < 0 ? `${-days} days ago` : `in ${days} days`})${queriedNote ? `, according to the record for ${res.queried}` : ''}.` : `${v.domain} is registered${queriedNote ? ` (registry record: ${res.queried})` : ''}; the expiration date is not published${expRaw ? ` (the registry returned "${expRaw}")` : ''}.`,
+    sections: [kvSection('Registration (RDAP)', [['Name queried', res.queried], ['Expires', known ? `${formatDate(exp)} (${days < 0 ? `${-days} days ago` : `in ${days} days`})` : undefined], ['Registered', m.registration ? formatDate(m.registration) : undefined], ['Last changed', m.lastChanged ? formatDate(m.lastChanged) : undefined], ['Registrar', m.registrar?.name], ['Status', st.join(', ')], ['Nameservers', (m.nameservers || []).map((n) => n.name).join(', '), true]])],
     providers: [{ name: `RDAP registry for .${v.domain.split('.').pop()}`, url: res.sources?.registry?.url, status: 'ok' }],
-    notes: ['The expiration date is what the registry or registrar publishes through RDAP. Some registries hide or round it, and a registrar renewal that has not synced yet will not appear. WHOIS (port 43) is not queried.'],
+    notes: ['The expiration date is what the registry or registrar publishes through RDAP. Some registries hide or round it, and a registrar renewal that has not synced yet will not appear. WHOIS (port 43) is not queried.', 'RDAP only knows registered domains. For a name with more than two labels that the registry does not know, the same lookup is repeated with one label removed (up to two labels) and the result names the domain that was actually queried. There is no public-suffix list, so for suffixes such as co.uk the registrable domain may not be the one queried.'],
   });
 }
 
@@ -270,7 +359,7 @@ async function ipv6Compatibility(v, ctx) {
   if (v6.length && ctx.connect) {
     reach = await probeHandshake({ host: domain, address: v6[0], port: 443, connect: ctx.connect, version: 'TLS 1.2', resolver: ctx.resolver, timeoutMs: 6000 });
     if (reach.outcome === 'hello') rows.push({ component: `HTTPS over IPv6 (${v6[0]})`, v4: '-', v6: v6[0], state: cell('TLS handshake succeeded', 'ok') });
-    else if (reach.outcome === 'alert' || reach.outcome === 'closed') rows.push({ component: `HTTPS over IPv6 (${v6[0]})`, v4: '-', v6: v6[0], state: cell('Reachable, TLS 1.2 refused', 'ok') });
+    else if (reach.outcome === 'alert' || reach.outcome === 'closed') rows.push({ component: `HTTPS over IPv6 (${v6[0]})`, v4: '-', v6: v6[0], state: cell(reach.outcome === 'alert' ? `Reachable; server answered with a TLS alert (${reach.alert})` : 'Reachable; server closed the connection before a TLS handshake completed', 'unknown') });
     else unavailable.push({ what: 'IPv6 reachability on port 443', reason: `${reach.message || reach.outcome}. This runtime or the target network may have no IPv6 route to the host, or the host is behind Cloudflare's proxy which Workers cannot reach by raw connection. This is not proof that IPv6 is broken.` });
   } else if (v6.length) unavailable.push({ what: 'IPv6 reachability on port 443', reason: 'Raw connections are not available in this runtime.' });
   if (!v6.length) findings.push(finding('medium', 'The website has no IPv6 address', { evidence: `No AAAA record for ${domain}.`, remediation: 'Add an AAAA record (or enable IPv6 at your CDN or host). IPv6-only networks reach IPv4-only sites through translation, which adds latency.' }));
@@ -289,7 +378,7 @@ async function ipv6Compatibility(v, ctx) {
 
 /* ------------------------------------------------------------------ IP reputation */
 async function ipReputationChecker(v, ctx) {
-  const ip = v.ip;
+  const ip = canonicalIp(v.ip); // ::ffff:1.2.3.4 is the IPv4 address 1.2.3.4 for every source below
   const cls = classifyIp(ip);
   if (!cls?.public) return makeReport({ status: 'warn', target: ip, headline: `${ip} is not a public address (${cls?.category}).`, findings: [finding('info', 'Reputation applies to public addresses', { evidence: cls?.category })] });
   const providers = [];
@@ -308,7 +397,8 @@ async function ipReputationChecker(v, ctx) {
   const tor = ctx.budget.remaining >= 3 ? await torExitCheck(ip, ctx) : null;
   if (tor) { providers.push(tor.provider); if (tor.ok) { rows.push({ source: 'Tor Project exit list', type: 'Anonymity network', result: tor.listed ? cell('Tor exit node', 'warn') : cell('Not a Tor exit', 'ok'), detail: `${tor.count} exit addresses in the current list` }); if (tor.listed) findings.push(finding('low', 'Address is a Tor exit node', { evidence: 'Listed in the Tor Project bulk exit list.', remediation: 'Some sites block or challenge Tor traffic. This is not malicious by itself.' })); } else unavailable.push({ what: 'Tor exit list', reason: tor.error }); }
   const bl = ctx.budget.remaining >= 3 ? await blocklistDe(ip, ctx) : null;
-  if (bl) { providers.push(bl.provider); if (bl.ok) { rows.push({ source: 'blocklist.de', type: 'Attack reports', result: bl.attacks > 0 || bl.reports > 0 ? cell('Reported', 'err') : cell('No reports', 'ok'), detail: `${bl.attacks} attack(s), ${bl.reports} report(s)` }); if (bl.attacks > 0) findings.push(finding('high', `blocklist.de has ${bl.attacks} attack report(s)`, { evidence: `${bl.attacks} attacks, ${bl.reports} reports.`, remediation: 'The IP was seen attacking other servers (SSH, mail, web). Investigate the host and clean it up.' })); } else unavailable.push({ what: 'blocklist.de', reason: bl.error }); }
+  if (bl) { providers.push(bl.provider); if (bl.ok) { rows.push({ source: 'blocklist.de', type: 'Attack reports', result: bl.attacks > 0 ? cell('Reported', 'err') : bl.reports > 0 ? cell('Reports only', 'warn') : cell('No reports', 'ok'), detail: `${bl.attacks} attack(s), ${bl.reports} report(s)` }); if (bl.attacks > 0) findings.push(finding('high', `blocklist.de has ${bl.attacks} attack report(s)`, { evidence: `${bl.attacks} attacks, ${bl.reports} reports.`, remediation: 'The IP was seen attacking other servers (SSH, mail, web). Investigate the host and clean it up.' }));
+      else if (bl.reports > 0) findings.push(finding('low', `blocklist.de has ${bl.reports} report(s)`, { evidence: `${bl.reports} reports, 0 attacks.`, remediation: 'The address was reported but no attack was counted. Check the host for abuse.' })); } else unavailable.push({ what: 'blocklist.de', reason: bl.error }); }
   if (ctx.env?.ABUSEIPDB_API_KEY) {
     const ab = await abuseIpdb(ip, ctx);
     providers.push(ab.provider);
@@ -328,7 +418,7 @@ async function ipReputationChecker(v, ctx) {
 export const PORT_LABELS = { 21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP', 53: 'DNS', 80: 'HTTP', 110: 'POP3', 143: 'IMAP', 443: 'HTTPS', 465: 'SMTPS', 587: 'SMTP submission', 993: 'IMAPS', 995: 'POP3S', 1433: 'SQL Server', 3306: 'MySQL', 3389: 'RDP', 5432: 'PostgreSQL', 5900: 'VNC', 6379: 'Redis', 8080: 'HTTP alternate', 8443: 'HTTPS alternate', 9200: 'Elasticsearch', 27017: 'MongoDB' };
 async function portAvailabilityChecker(v, ctx) {
   if (v.confirm !== true) throw new AppError('INVALID_INPUT', 'You must confirm that you own this host or are authorized to test it.', 400, { field: 'confirm' });
-  const host = v.host;
+  const host = v.host.replace(/^\[|\]$/g, ''); // connect() needs a bare IPv6 literal
   const port = Number(v.port);
   if (!PORT_LABELS[port]) throw new AppError('INVALID_INPUT', 'That port is not in the list of allowed ports.', 400, { field: 'port' });
   if (!ctx.connect) return makeReport({ status: 'info', target: `${host}:${port}`, headline: 'Raw connections are not available in this runtime.', unavailable: [{ what: 'Port check', reason: 'Needs socket access.' }] });

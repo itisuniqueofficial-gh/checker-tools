@@ -13,6 +13,19 @@ export function jsonResponse(body, { status = 200, cacheSeconds = 0, extra = {} 
   return new Response(JSON.stringify(body), { status, headers: { ...API_HEADERS, 'cache-control': cache, ...extra } });
 }
 
+/**
+ * A response served from the edge cache is not a live result: say so in the body (`cache.hit`, when it was generated
+ * and how old it is) and in an `x-checker-cache: HIT` header, so the page can tell the user. Only deterministic
+ * public data is ever cached, for at most the endpoint's `cacheSeconds`.
+ */
+export async function markCached(hit, cacheSeconds) {
+  let body;
+  try { body = await hit.json(); } catch { return hit; }
+  const generated = Date.parse(body.generatedAt);
+  const ageSeconds = Number.isFinite(generated) ? Math.max(0, Math.round((Date.now() - generated) / 1000)) : null;
+  return jsonResponse({ ...body, cache: { hit: true, generatedAt: body.generatedAt ?? null, ageSeconds, maxAgeSeconds: cacheSeconds } }, { cacheSeconds, extra: { 'x-checker-cache': 'HIT' } });
+}
+
 const buckets = new Map();
 
 /**
@@ -60,10 +73,10 @@ export function createEndpoint(run, optionsOrResolver = {}) {
       const cacheKey = cacheSeconds > 0 && typeof caches !== 'undefined' && caches.default ? new Request(url.toString(), { method: 'GET' }) : null;
       if (cacheKey) {
         const hit = await caches.default.match(cacheKey);
-        if (hit) return hit;
+        if (hit) return markCached(hit, cacheSeconds);
       }
       const data = await run({ url, params: url.searchParams, request, env, signal: request.signal, context });
-      const res = jsonResponse({ ok: true, ...data }, { cacheSeconds });
+      const res = jsonResponse({ ok: true, ...data, generatedAt: new Date().toISOString() }, { cacheSeconds });
       if (cacheKey && context.waitUntil) context.waitUntil(caches.default.put(cacheKey, res.clone()));
       return res;
     } catch (err) {

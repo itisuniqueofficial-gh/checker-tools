@@ -38,16 +38,21 @@ export function extractJsonLd(page) {
   });
 }
 
-/** Flatten @graph and top-level arrays into a node list. */
+/** Nesting deeper than this is not structured data anyone consumes; stopping there keeps hostile input from exhausting the stack. */
+export const MAX_GRAPH_DEPTH = 32;
+
+/** Flatten @graph and top-level arrays into a node list (iteratively, at most MAX_GRAPH_DEPTH levels). */
 export function flattenNodes(data) {
   const out = [];
-  const visit = (n) => {
-    if (Array.isArray(n)) return n.forEach(visit);
-    if (!n || typeof n !== 'object') return;
-    if (n['@graph']) visit(n['@graph']);
+  const stack = [[data, 0]];
+  while (stack.length) {
+    const [n, depth] = stack.pop();
+    if (depth > MAX_GRAPH_DEPTH) continue;
+    if (Array.isArray(n)) { for (let i = n.length - 1; i >= 0; i--) stack.push([n[i], depth + 1]); continue; }
+    if (!n || typeof n !== 'object') continue;
     if (n['@type']) out.push(n);
-  };
-  visit(data);
+    if (n['@graph']) stack.push([n['@graph'], depth + 1]);
+  }
   return out;
 }
 

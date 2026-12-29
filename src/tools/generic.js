@@ -6,7 +6,7 @@ import { validateFields } from '../core/field-validation.js';
 import { reportToCsv, reportToText } from '../core/report.js';
 import { h, icon } from '../core/dom.js';
 import { renderReport } from '../components/report-view.js';
-import { emptyState, errorState, loadingState } from '../components/loading.js';
+import { cacheNotice, emptyState, errorState, loadingState } from '../components/loading.js';
 import { announce, copyText } from '../components/notifications.js';
 import '../components/navigation.js';
 
@@ -41,7 +41,7 @@ function rawValue(name) {
   return el.type === 'checkbox' ? (el.checked ? 'true' : '') : el.value;
 }
 
-const setState = (state, ...nodes) => { results.dataset.state = state; results.replaceChildren(...nodes); };
+const setState = (state, ...nodes) => { results.dataset.state = state; results.replaceChildren(...nodes.filter(Boolean)); };
 function showFormError(msg, field) {
   formError.textContent = msg || '';
   formError.hidden = !msg;
@@ -64,18 +64,21 @@ async function run() {
   const parsed = validateFields(fieldsFromForm(), rawValue);
   if (!parsed.ok) { showFormError(parsed.error, parsed.field); return; }
   showFormError('');
-  controller = new AbortController();
+  const current = new AbortController();
+  controller = current;
   busy(true);
   setState('loading', loadingState(mode === 'client' ? 'Working in your browser…' : 'Running live checks from Cloudflare…'));
   try {
     let report;
     if (mode === 'client') {
-      report = await (await loadClientRunner())(parsed.values, { signal: controller.signal });
+      report = await (await loadClientRunner())(parsed.values, { signal: current.signal });
     } else {
-      const { ok, ...rest } = await apiGet(`/api/check/${toolId}`, Object.fromEntries(Object.entries(parsed.values).map(([k, v]) => [k, v === true ? 'true' : v])), { signal: controller.signal });
+      const { ok, ...rest } = await apiGet(`/api/check/${toolId}`, Object.fromEntries(Object.entries(parsed.values).map(([k, v]) => [k, v === true ? 'true' : v])), { signal: current.signal });
       void ok;
       report = rest;
     }
+    // Cancel, Clear or a newer run took over while this one was in flight (client runners may ignore the signal).
+    if (current !== controller) return;
     const text = reportToText(report);
     const csv = reportToCsv(report);
     const download = csv ? h('button', { type: 'button', class: 'btn', onclick: () => saveCsv(csv) }, icon('download'), h('span', {}, 'Download CSV')) : null;
@@ -83,24 +86,37 @@ async function run() {
       h('button', { type: 'button', class: 'btn', onclick: () => copyText(text, 'Results copied') }, icon('copy'), h('span', {}, 'Copy results')),
       h('button', { type: 'button', class: 'btn', onclick: () => copyText(JSON.stringify(report, null, 2), 'JSON copied') }, icon('code'), h('span', {}, 'Copy JSON')),
       download);
-    setState('result', tools, renderReport(report));
+    setState('result', tools, cacheNotice(report), renderReport(report));
     if (mode !== 'client' || parsed.values.__share !== false) {
       const share = new URLSearchParams();
       // Client tools may hold private data (tokens, source code): never put it in the URL.
-      if (mode !== 'client') for (const [k, v] of Object.entries(parsed.values)) if (v !== '' && v !== false) share.set(k, v === true ? 'true' : String(v));
+      if (mode !== 'client') for (const [k, v] of Object.entries(parsed.values)) if (v !== '' && v !== undefined) share.set(k, String(v)); // false is kept: an absent checkbox means its default
       history.replaceState(null, '', `${window.location.pathname}${share.size ? `?${share}` : ''}`);
     }
     results.setAttribute('tabindex', '-1');
     results.focus();
     announce(`${report.headline}`);
   } catch (err) {
+    if (current !== controller) return;
     if (err?.name === 'AbortError') setState('empty', emptyState('Request cancelled.'));
     else if (err instanceof AppError) setState('error', errorState(err.status === 429 ? 'Rate limit reached' : 'The check could not be completed', err.message, err.code, err.status));
     else { console.error(err); setState('error', errorState('Unexpected error', 'Something went wrong while running or showing the result.')); }
   } finally {
-    controller = null;
-    busy(false);
+    if (controller === current) {
+      controller = null;
+      busy(false);
+    }
   }
+}
+
+/** Stop the running check and release the form at once, so a slow or unresponsive check can never overwrite later state. */
+function stop(message) {
+  if (!controller) return false;
+  controller.abort();
+  controller = null;
+  busy(false);
+  if (message) setState('empty', emptyState(message));
+  return true;
 }
 
 function saveCsv(csv) {
@@ -114,9 +130,9 @@ function saveCsv(csv) {
 
 form.addEventListener('input', () => form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid')));
 form.addEventListener('submit', (e) => { e.preventDefault(); run(); });
-cancel.addEventListener('click', () => controller?.abort());
+cancel.addEventListener('click', () => { if (stop('Request cancelled.')) announce('Request cancelled.'); });
 form.addEventListener('reset', () => {
-  controller?.abort();
+  stop();
   showFormError('');
   setState('empty', initialEmpty.cloneNode(true));
   announce('Form cleared.');

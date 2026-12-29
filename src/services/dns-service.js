@@ -20,14 +20,32 @@ export function reverseName(ip) {
   return `${nibbles.reverse().join('.')}.ip6.arpa`;
 }
 
+/** RFC 1035 character-string escapes: \DDD is a decimal byte value, \X is the literal character X. Bytes are decoded as UTF-8. */
+function unescapeTxt(text) {
+  const enc = new TextEncoder();
+  const bytes = [];
+  for (let i = 0; i < text.length;) {
+    const dec = /^\\(\d{3})/.exec(text.slice(i, i + 4));
+    if (dec) { bytes.push(Math.min(255, Number(dec[1]))); i += 4; continue; }
+    if (text[i] === '\\' && i + 1 < text.length) i++; // \X: the next character stands for itself
+    const ch = String.fromCodePoint(text.codePointAt(i));
+    bytes.push(...enc.encode(ch));
+    i += ch.length;
+  }
+  return new TextDecoder().decode(Uint8Array.from(bytes));
+}
+
 /** Turn provider presentation-format data into display fields. */
 export function parseRecord(type, data) {
   const out = { value: data };
   let m;
   switch (type) {
-    case 'TXT':
-      out.value = [...data.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1].replace(/\\(.)/g, '$1')).join('') || data;
+    case 'TXT': {
+      const parts = [...data.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => unescapeTxt(x[1]));
+      // No quoted string at all means the resolver sent plain text; an empty string ("") is a real, empty value.
+      out.value = parts.length ? parts.join('') : data;
       break;
+    }
     case 'MX':
       if ((m = /^(\d+)\s+(\S+)$/.exec(data))) Object.assign(out, { priority: Number(m[1]), value: stripDot(m[2]) });
       break;
@@ -95,6 +113,8 @@ export async function queryDns({ name, type, provider = DEFAULT_PROVIDER, fetchF
         timeMs: Date.now() - started,
       };
     } catch (err) {
+      // An exhausted subrequest budget is not a DNS failure; let the caller report the item as not checked.
+      if (err?.code === 'SUBREQUEST_BUDGET') throw err;
       if (err instanceof AppError) return { ...base, status: 'ERROR', error: err.message, timeMs: Date.now() - started };
       const timedOut = /abort|timeout/i.test(`${err?.name} ${err?.message}`);
       return { ...base, status: timedOut ? 'TIMEOUT' : 'ERROR', error: timedOut ? `Resolver did not answer within ${timeoutMs} ms.` : 'Could not reach the resolver.', timeMs: Date.now() - started };
@@ -152,11 +172,15 @@ export async function propagate({ name, type, providers = Object.keys(DOH_PROVID
     const s = sig(r);
     if (s !== null) counts.set(s, (counts.get(s) || 0) + 1);
   }
-  const majority = [...counts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
+  const ranked = [...counts.entries()].sort((x, y) => y[1] - x[1]);
+  // With a tie there is no majority: marking one side "match" would be arbitrary, so nobody does.
+  const tie = ranked.length > 1 && ranked[0][1] === ranked[1][1];
+  const majority = tie ? undefined : ranked[0]?.[0];
   const rows = results.map((r) => ({ ...r, comparison: sig(r) === null ? 'unavailable' : sig(r) === majority ? 'match' : 'differs' }));
   const answered = rows.filter((r) => r.comparison !== 'unavailable').length;
   return {
     name, type, rows,
-    summary: { queried: rows.length, answered, distinctAnswerSets: counts.size, consistent: counts.size === 1 && answered > 0 },
+    // One answering resolver has nothing to agree with, so agreement needs at least two answers.
+    summary: { queried: rows.length, answered, distinctAnswerSets: counts.size, consistent: counts.size === 1 && answered >= 2, tie },
   };
 }

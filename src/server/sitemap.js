@@ -27,15 +27,22 @@ function concatChunks(chunks) {
   return out;
 }
 
-/** Fetch one sitemap URL. Returns { url, trace, text, truncated, compressed } (text is null when nothing usable came back). */
-export async function fetchSitemapFile(url, ctx, { ua } = {}) {
-  const trace = await http(url, ctx, { ua, readBody: { maxBytes: SITEMAP_MAX_BYTES } });
+const looksLikeHtml = (text) => /^\s*(<\?xml[^>]*>\s*)?<(!doctype\s+html|html[\s>])/i.test(text.slice(0, 1024));
+
+/**
+ * Fetch one sitemap URL. Returns { url, trace, text, truncated, compressed } (text is null when nothing usable came back).
+ * `soft`: the URL came from content (robots.txt Sitemap line, a sitemap index), so a blocked URL is a per-file result.
+ */
+export async function fetchSitemapFile(url, ctx, { ua, soft = false } = {}) {
+  const trace = await http(url, ctx, { ua, readBody: { maxBytes: SITEMAP_MAX_BYTES }, soft });
   if (!trace.body || trace.status !== 200) return { url, trace, text: null };
   const raw = trace.body.bytesRaw;
   const gz = raw && raw[0] === 0x1f && raw[1] === 0x8b;
   if (gz) {
     try { const { text, truncated } = await gunzip(raw, SITEMAP_MAX_BYTES * 2); return { url, trace, text, truncated: truncated || trace.body.truncated, compressed: true }; } catch { return { url, trace, text: null, error: 'The file looks gzip-compressed but could not be decompressed (it may be cut off).' }; }
   }
+  // Many sites answer unknown paths with their HTML home page and status 200 (a soft 404); that is not a sitemap.
+  if (looksLikeHtml(trace.body.text)) return { url, trace, text: null, error: `${url} returned an HTML page (HTTP 200), not a sitemap.` };
   return { url, trace, text: trace.body.text, truncated: trace.body.truncated, compressed: false };
 }
 
@@ -67,7 +74,7 @@ export async function locateSitemap(inputUrl, ctx, { ua } = {}) {
         try { target = new URL(s.url, u).toString(); } catch { continue; }
         if (tried.includes(target)) continue;
         tried.push(target);
-        const f = await fetchSitemapFile(target, ctx, { ua });
+        const f = await fetchSitemapFile(target, ctx, { ua, soft: true });
         if (f.text) return { file: f, tried };
         file = file ?? f;
       }
@@ -76,7 +83,19 @@ export async function locateSitemap(inputUrl, ctx, { ua } = {}) {
   return { file, tried };
 }
 
-const W3C_DATE = /^\d{4}(-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?)?)?$/;
+const W3C_DATE = /^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-](\d{2}):(\d{2})))?)?)?$/;
+
+/** W3C Datetime (the format sitemaps use) checked for shape and for a real calendar date and time. */
+export function validLastmod(value) {
+  const m = W3C_DATE.exec(String(value).trim());
+  if (!m) return false;
+  const [, y, mo, d, h, mi, sec, , tzh, tzm] = m;
+  if (mo !== undefined && (Number(mo) < 1 || Number(mo) > 12)) return false;
+  if (d !== undefined && (Number(d) < 1 || Number(d) > new Date(Date.UTC(Number(y), Number(mo), 0)).getUTCDate())) return false;
+  if (h !== undefined && (Number(h) > 23 || Number(mi) > 59 || (sec !== undefined && Number(sec) > 59))) return false;
+  if (tzh !== undefined && (Number(tzh) > 14 || Number(tzm) > 59)) return false;
+  return true;
+}
 const FREQ = new Set(['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never']);
 
 /** Parse sitemap XML into entries and a list of structural problems. */
@@ -123,7 +142,7 @@ export function checkEntries(parsed, { origin, bytes }) {
     if (e.loc.length > 2048) bad.longUrl.push(e.loc.slice(0, 80));
     if (origin && kind === 'urlset' && u.host !== new URL(origin).host) bad.otherHost.push(e.loc);
     if (origin && u.protocol === 'http:' && new URL(origin).protocol === 'https:') bad.http.push(e.loc);
-    if (e.lastmod && !W3C_DATE.test(e.lastmod)) bad.date.push(`${e.loc} (${e.lastmod})`);
+    if (e.lastmod && !validLastmod(e.lastmod)) bad.date.push(`${e.loc} (${e.lastmod})`);
     if (e.changefreq && !FREQ.has(e.changefreq)) bad.freq.push(`${e.loc} (${e.changefreq})`);
     if (e.priority && !(Number(e.priority) >= 0 && Number(e.priority) <= 1)) bad.priority.push(`${e.loc} (${e.priority})`);
   }

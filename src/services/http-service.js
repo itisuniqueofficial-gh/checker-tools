@@ -27,7 +27,16 @@ function checkExtraHeaders(extra = {}) {
   return out;
 }
 
-const hostSet = (selfHost) => new Set([].concat(selfHost || []).map((h) => h.toLowerCase()));
+const stripDots = (h) => h.toLowerCase().replace(/\.+$/, '');
+const hostSet = (selfHost) => new Set([].concat(selfHost || []).map(stripDots));
+/** The service's own hosts, including Pages preview aliases (<hash>.checker-tools.pages.dev), are never requested. */
+const isSelf = (host, selfHost) => {
+  const h = stripDots(host);
+  const set = hostSet(selfHost);
+  if (set.has(h)) return true;
+  for (const s of set) if (s.endsWith('.pages.dev') && h.endsWith(`.${s}`)) return true;
+  return false;
+};
 
 /**
  * Validate a URL and ensure every address its hostname resolves to is public.
@@ -38,7 +47,7 @@ export async function assertSafeUrl(input, { resolver = resolveAddresses, selfHo
   if (!v.ok) throw new AppError(v.error.startsWith('Blocked') ? 'URL_BLOCKED' : 'INVALID_INPUT', v.error, 400);
   const url = v.url;
   const host = url.hostname.replace(/^\[|\]$/g, '');
-  if (hostSet(selfHost).has(host)) throw new AppError('URL_BLOCKED', 'Blocked: this service will not request itself.', 400);
+  if (isSelf(host, selfHost)) throw new AppError('URL_BLOCKED', 'Blocked: this service will not request itself.', 400);
   if (classifyIp(host)) return { url, addresses: [host] };
   const res = await resolver(host);
   if (!res.addresses.length) {
@@ -108,10 +117,12 @@ const lowerMap = (headers, setCookies) => {
  * @param {string} [o.userAgent]
  * @param {boolean} [o.followRedirects]
  * @param {{maxBytes:number}} [o.readBody]
+ * @param {boolean} [o.soft] the URL came from fetched content (a link, an image, a sitemap entry), not from the user: a blocked
+ *   or invalid first hop is reported in `error` like any later hop instead of being thrown, so one bad link cannot abort a scan.
  */
 export async function requestChain(input, {
   method = 'GET', headers: extra, userAgent = DEFAULT_USER_AGENT, followRedirects = true, readBody,
-  fetchFn = fetch, resolver, selfHost, timeoutMs = LIMITS.httpTimeoutMs, maxRedirects = LIMITS.maxRedirects, signal,
+  fetchFn = fetch, resolver, selfHost, timeoutMs = LIMITS.httpTimeoutMs, maxRedirects = LIMITS.maxRedirects, signal, soft = false,
 } = {}) {
   if (!METHODS.has(method)) throw new AppError('INVALID_INPUT', 'Method must be GET, HEAD or OPTIONS.', 400);
   const added = checkExtraHeaders(extra);
@@ -127,8 +138,10 @@ export async function requestChain(input, {
     try {
       safe = await assertSafeUrl(current, { resolver, selfHost });
     } catch (err) {
-      if (hop === 0 && err.code !== 'HOST_NOT_FOUND') throw err;
-      const category = err.code === 'HOST_NOT_FOUND' ? 'DNS' : 'BLOCKED';
+      // Running out of subrequests is not a property of the target: it must reach the handler, which reports "not checked".
+      if (err.code === 'SUBREQUEST_BUDGET') throw err;
+      if (hop === 0 && !soft && err.code !== 'HOST_NOT_FOUND') throw err;
+      const category = { HOST_NOT_FOUND: 'DNS', DNS_UNAVAILABLE: 'DNS' }[err.code] || 'BLOCKED';
       error = { category, message: err.message, hop };
       chain.push({ url: current, status: null, error: error.message });
       break;
@@ -144,6 +157,7 @@ export async function requestChain(input, {
         signal: abort,
       });
     } catch (err) {
+      if (err?.code === 'SUBREQUEST_BUDGET') throw err;
       error = { ...classifyNetworkError(err), hop };
       chain.push({ url: safe.url.toString(), status: null, error: error.message, timeMs: Date.now() - started });
       break;
@@ -188,12 +202,11 @@ export async function requestChain(input, {
   }
 
   const last = chain[chain.length - 1];
-  const headers = finalResponse ? [...finalResponse.headers.entries()].slice(0, LIMITS.maxHeaderCount) : [];
-  const setCookies = finalResponse?.headers.getSetCookie ? finalResponse.headers.getSetCookie() : [];
-  if (setCookies.length > 1) {
-    const idx = headers.findIndex(([k]) => k === 'set-cookie');
-    if (idx >= 0) headers.splice(idx, 1, ...setCookies.map((c) => ['set-cookie', c]));
-  }
+  // Runtimes differ: some iterate each Set-Cookie separately, others join them. Use getSetCookie() as the one source so every
+  // cookie appears exactly once.
+  const entries = finalResponse ? [...finalResponse.headers.entries()] : [];
+  const setCookies = finalResponse?.headers.getSetCookie ? finalResponse.headers.getSetCookie() : entries.filter(([k]) => k === 'set-cookie').map(([, v]) => v);
+  const headers = [...entries.filter(([k]) => k !== 'set-cookie'), ...setCookies.map((c) => ['set-cookie', c])].slice(0, LIMITS.maxHeaderCount);
   const type = finalResponse?.headers.get('content-type') || null;
   return {
     requestedUrl: input,
